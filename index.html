@@ -53,6 +53,8 @@
     .chip { background:#233047; padding:7px 10px; border-radius:999px; font-size:13px; }
     .chip.active { background:var(--accent); color:#06121a; }
     input { width:100%; padding:9px 11px; border-radius:10px; border:1px solid #334155; background:#0b0f17; color:var(--text); font-size:14px; }
+    .note-row { display:flex; gap:6px; align-items:center; }
+    .note-badge { color:#fde047; font-style:italic; }
     ol { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px; font-size:14px; }
   </style>
 </head>
@@ -150,6 +152,10 @@
       <button id="tabWolf">EggsScores</button>
       <button id="btnRefreshScores">Odśwież</button>
     </div>
+    <div class="note-row">
+      <input id="inpNote" placeholder="Wpis (max 10 znaków, np. wygrałem)" maxlength="10" />
+      <button id="btnSaveNote">Dopisz</button>
+    </div>
     <ol id="scoresList"></ol>
     <button class="primary" id="closeScores">Zamknij</button>
   </div>
@@ -158,6 +164,7 @@
 <script>
 const DB_URL = 'https://klocki-bfd5a-default-rtdb.europe-west1.firebasedatabase.app';
 const PLAYER_KEY = 'rodzina_player_v1';
+const NOTE_KEY = 'rodzina_note_v1';
 
 const SCORE_BOARDS = {
   tetris: { key:'tetris_scores_v1', path:'TetrisScores', label:'TetrisScores' },
@@ -189,6 +196,8 @@ const livesWrap = document.getElementById('livesWrap');
 let gameMode = null;
 let scoresTab = 'tetris';
 let player = localStorage.getItem(PLAYER_KEY) || 'Janusz';
+let lastNote = (localStorage.getItem(NOTE_KEY) || '').slice(0,10);
+let lastEntryId = null, lastEntryBoard = null;
 let score = 0, level = 1, linesCleared = 0, lives = 3;
 let paused = false, gameOver = false, started = false, scoreSaved = false, sound = true;
 let audioCtx = null, lastTime = 0;
@@ -212,6 +221,14 @@ async function pushScoreRemote(path, entry) {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(entry)
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function patchScoreNoteRemote(path, id, note) {
+  const r = await fetch(`${DB_URL}/${path}/${id}.json`, {
+    method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ note })
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
 }
 
 async function fetchScoresRemote(path) {
@@ -230,9 +247,13 @@ async function saveScore() {
   if (!gameMode || scoreSaved || score <= 0) return;
   scoreSaved = true;
   const board = SCORE_BOARDS[gameMode];
-  const entry = { name:player, score, date:new Date().toLocaleDateString('pl-PL'), ts:Date.now() };
+  const note = (document.getElementById('inpNote').value || lastNote || '').trim().slice(0,10);
+  lastNote = note;
+  localStorage.setItem(NOTE_KEY, note);
+  const entry = { name:player, score, note, date:new Date().toLocaleDateString('pl-PL'), ts:Date.now() };
   try {
-    await pushScoreRemote(board.path, entry);
+    const res = await pushScoreRemote(board.path, entry);
+    if (res && res.name) { lastEntryId = res.name; lastEntryBoard = board; }
   } catch {
     const local = JSON.parse(localStorage.getItem(board.key) || '[]');
     local.push(entry);
@@ -528,32 +549,21 @@ function wUpdate(dt) {
 function wDraw() {
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.fillStyle = '#090d16'; ctx.fillRect(0,0,canvas.width,canvas.height);
-
   for (const c of CHUTES) {
     ctx.strokeStyle = '#475569'; ctx.lineWidth = 6; ctx.beginPath();
     c.points.forEach((p,i) => i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));
     ctx.stroke();
   }
-
   for (const e of eggs) {
     const p = CHUTES[e.chute].points[e.step];
     ctx.fillStyle = '#fef08a';
     ctx.beginPath(); ctx.ellipse(p.x, p.y, 10, 13, 0, 0, Math.PI*2); ctx.fill();
   }
-
-  const basketMap = {
-    TL: { x:255, y:228 }, BL: { x:255, y:358 },
-    TR: { x:370, y:228 }, BR: { x:370, y:358 }
-  };
+  const basketMap = { TL:{x:255,y:228}, BL:{x:255,y:358}, TR:{x:370,y:228}, BR:{x:370,y:358} };
   const b = basketMap[wolfPos];
   ctx.fillStyle = '#e879f9'; ctx.fillRect(b.x-22, b.y-10, 44, 20);
-  ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 14px system-ui,sans-serif';
-  ctx.fillText('WILK', 298, 290);
-
-  if (brokenFlash && brokenFlash.t > 0) {
-    ctx.fillStyle = '#ef4444'; ctx.font = 'bold 20px system-ui,sans-serif';
-    ctx.fillText('💥', brokenFlash.x, brokenFlash.y);
-  }
+  ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 14px system-ui,sans-serif'; ctx.fillText('WILK', 298, 290);
+  if (brokenFlash && brokenFlash.t > 0) { ctx.fillStyle = '#ef4444'; ctx.font = 'bold 20px system-ui,sans-serif'; ctx.fillText('💥', brokenFlash.x, brokenFlash.y); }
 }
 
 // --- WSPÓLNE STEROWANIE ---
@@ -760,11 +770,19 @@ const tabTetris = document.getElementById('tabTetris');
 const tabFrog = document.getElementById('tabFrog');
 const tabArk = document.getElementById('tabArk');
 const tabWolf = document.getElementById('tabWolf');
+const inpNote = document.getElementById('inpNote');
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
 
 function renderScores(items) {
   const ol = document.getElementById('scoresList');
   ol.innerHTML = items.length
-    ? items.map(x => `<li><strong>${x.name}</strong> — ${x.score} pkt (${x.date || ''})</li>`).join('')
+    ? items.map(x => {
+        const note = x.note ? ` <span class="note-badge">[${escapeHtml(String(x.note).slice(0,10))}]</span>` : '';
+        return `<li><strong>${escapeHtml(x.name)}</strong> — ${x.score} pkt${note} (${escapeHtml(x.date || '')})</li>`;
+      }).join('')
     : '<li>Brak wyników</li>';
 }
 
@@ -787,13 +805,28 @@ async function loadScoresForTab(tab) {
   }
 }
 
+document.getElementById('btnSaveNote').onclick = async () => {
+  const note = inpNote.value.trim().slice(0,10);
+  lastNote = note;
+  localStorage.setItem(NOTE_KEY, note);
+  const board = lastEntryBoard || SCORE_BOARDS[scoresTab];
+  if (lastEntryId && board) {
+    try { await patchScoreNoteRemote(board.path, lastEntryId, note); } catch {}
+  }
+  loadScoresForTab(scoresTab);
+};
+
 document.getElementById('closeScores').onclick = () => modalScores.classList.remove('open');
 tabTetris.onclick = () => loadScoresForTab('tetris');
 tabFrog.onclick = () => loadScoresForTab('frog');
 tabArk.onclick = () => loadScoresForTab('ark');
 tabWolf.onclick = () => loadScoresForTab('wolf');
 document.getElementById('btnRefreshScores').onclick = () => loadScoresForTab(scoresTab);
-document.getElementById('btnScores').onclick = () => { modalScores.classList.add('open'); loadScoresForTab(gameMode || scoresTab); };
+document.getElementById('btnScores').onclick = () => {
+  inpNote.value = lastNote;
+  modalScores.classList.add('open');
+  loadScoresForTab(gameMode || scoresTab);
+};
 
 function loop(t=0) {
   const dt = Math.min(100, t - lastTime); lastTime = t;
