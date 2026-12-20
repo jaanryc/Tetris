@@ -5,680 +5,289 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Tetris</title>
   <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      overscroll-behavior: none;
-      background: #09090b;
-      color: #f4f4f5;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-
-    .app {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      height: 100%;
-      padding: max(8px, env(safe-area-inset-top)) 10px 0;
-      gap: 8px;
-    }
-
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .topbar-group {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .btn {
-      background: #18181b;
-      color: #f4f4f5;
-      border: 1px solid #27272a;
-      border-radius: 10px;
-      padding: 7px 10px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .btn-primary {
-      background: #4f46e5;
-      border-color: #6366f1;
-    }
-
-    .stage {
-      flex: 1 1 0%;
-      min-height: 0;
-      display: flex;
-      gap: 8px;
-      align-items: stretch;
-      justify-content: center;
-    }
-
-    .board-wrap {
-      position: relative;
-      flex: 1 1 0%;
-      min-width: 0;
-      min-height: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #000;
-      border: 1px solid #27272a;
-      border-radius: 14px;
-      overflow: hidden;
-    }
-
-    canvas#board {
-      display: block;
-      max-width: 100%;
-      max-height: 100%;
-    }
-
-    .overlay {
-      position: absolute;
-      inset: 0;
-      background: rgba(9, 9, 11, 0.86);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      padding: 16px;
-      text-align: center;
-    }
-
-    .overlay.hidden {
-      display: none;
-    }
-
-    .sidebar {
-      width: 92px;
-      flex-shrink: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .card {
-      background: #18181b;
-      border: 1px solid #27272a;
-      border-radius: 12px;
-      padding: 8px 6px;
-      text-align: center;
-    }
-
-    .card-label {
-      font-size: 10px;
-      color: #a1a1aa;
-      letter-spacing: 0.04em;
-    }
-
-    .card-val {
-      font-size: 18px;
-      font-weight: 700;
-      margin-top: 2px;
-      color: #60a5fa;
-    }
-
-    canvas#next {
-      display: block;
-      margin: 6px auto 0;
-    }
-
-    .controls {
-      flex-shrink: 0;
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 8px;
-      padding-bottom: max(72px, calc(env(safe-area-inset-bottom) + 60px));
-      touch-action: none;
-    }
-
-    .ctrl {
-      height: 54px;
-      border-radius: 14px;
-      border: 1px solid #27272a;
-      background: #18181b;
-      color: #f4f4f5;
-      font-size: 20px;
-      font-weight: 700;
-    }
-
-    .ctrl:active {
-      background: #3f3f46;
-      transform: scale(0.96);
-    }
-
-    .ctrl-drop {
-      background: #4f46e5;
-      border-color: #6366f1;
-    }
-
-    .footer-note {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
-      text-align: center;
-      font-size: 12px;
-      color: #a1a1aa;
-      background: #09090b;
-      border-top: 1px solid #18181b;
-      z-index: 5;
-    }
-
-    .modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.75);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 20;
-    }
-
-    .modal.open {
-      display: flex;
-    }
-
-    .modal-box {
-      width: 100%;
-      max-width: 360px;
-      background: #18181b;
-      border: 1px solid #27272a;
-      border-radius: 16px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    input {
-      width: 100%;
-      padding: 10px;
-      border-radius: 10px;
-      border: 1px solid #3f3f46;
-      background: #09090b;
-      color: #fff;
-      font-size: 14px;
-    }
-
-    ol {
-      margin: 0;
-      padding-left: 20px;
-      max-height: 240px;
-      overflow: auto;
-      font-size: 14px;
-    }
+    :root { --bg:#0b0f17; --panel:#141b29; --text:#f3f4f6; --muted:#9ca3af; --accent:#38bdf8; --safe-b:env(safe-area-inset-bottom,0px); }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+    html,body { margin:0; padding:0; width:100%; height:100dvh; overflow:hidden; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
+    .app { display:flex; flex-direction:column; height:100dvh; padding:8px 10px calc(10px + var(--safe-b)); gap:8px; max-width:520px; margin:0 auto; }
+    .top { display:flex; justify-content:space-between; align-items:center; gap:6px; background:var(--panel); padding:8px 10px; border-radius:12px; font-size:13px; }
+    .top b { color:var(--accent); }
+    .btns { display:flex; gap:6px; }
+    button { border:0; border-radius:10px; background:#233047; color:var(--text); padding:7px 10px; font-weight:600; font-size:12px; cursor:pointer; }
+    button.primary { background:var(--accent); color:#06121a; }
+    .board-wrap { flex:1; min-height:0; display:flex; justify-content:center; align-items:center; position:relative; }
+    canvas#board { height:100%; max-height:100%; aspect-ratio:1/2; background:#06090f; border:2px solid #26344d; border-radius:10px; }
+    .controls { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+    .controls button { padding:14px 4px; font-size:16px; border-radius:12px; background:#1c2638; }
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,.75); display:none; align-items:center; justify-content:center; padding:16px; z-index:20; }
+    .modal.open { display:flex; }
+    .card { width:100%; max-width:380px; background:var(--panel); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px; max-height:82dvh; overflow:auto; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .chip { background:#233047; padding:7px 10px; border-radius:999px; font-size:13px; }
+    .chip.active { background:var(--accent); color:#06121a; }
+    input { width:100%; padding:9px 11px; border-radius:10px; border:1px solid #334155; background:#0b0f17; color:var(--text); font-size:14px; }
+    ol { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px; font-size:14px; }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="topbar">
-      <div class="topbar-group">
-        <button class="btn" id="btnPlayer">Gość</button>
-        <button class="btn" id="btnScores">TOP 15</button>
-      </div>
-      <div class="topbar-group">
-        <button class="btn" id="btnSound" aria-label="Dźwięk">🔊</button>
-        <button class="btn btn-primary" id="btnPause">Start</button>
-        <button class="btn" id="btnReset">↻</button>
-      </div>
-    </div>
-
-    <div class="stage">
-      <div class="board-wrap" id="boardWrap">
-        <canvas id="board"></canvas>
-        <div class="overlay" id="overlay">
-          <div style="font-size:28px;font-weight:800;color:#60a5fa;">TETRIS</div>
-          <div id="overlayText" style="font-size:14px;color:#d4d4d8;">Gotowy do gry</div>
-          <button class="btn btn-primary" id="btnPlay" style="padding:12px 24px;font-size:16px;">Zagraj</button>
-        </div>
-      </div>
-
-      <div class="sidebar">
-        <div class="card">
-          <div class="card-label">NAST.</div>
-          <canvas id="next" width="64" height="48"></canvas>
-        </div>
-        <div class="card">
-          <div class="card-label">PUNKTY</div>
-          <div class="card-val" id="score">0</div>
-        </div>
-        <div class="card">
-          <div class="card-label">POZ.</div>
-          <div class="card-val" id="level">1</div>
-        </div>
-        <div class="card">
-          <div class="card-label">LINIE</div>
-          <div class="card-val" id="lines">0</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="controls">
-      <button class="ctrl" data-act="left">←</button>
-      <button class="ctrl" data-act="rotate">↻</button>
-      <button class="ctrl" data-act="down">↓</button>
-      <button class="ctrl" data-act="right">→</button>
-      <button class="ctrl ctrl-drop" data-act="drop">⤓</button>
+<div class="app">
+  <div class="top">
+    <div>Gracz: <b id="lblPlayer">Janusz</b> · Pkt: <b id="lblScore">0</b></div>
+    <div class="btns">
+      <button id="btnPlayer">Gracz</button>
+      <button id="btnScores">TOP 15</button>
+      <button id="btnSound">🔊</button>
+      <button class="primary" id="btnPause">Pauza</button>
     </div>
   </div>
-
-  <div class="footer-note">Tetris • wspólny link</div>
-
-  <div class="modal" id="modalPlayer">
-    <div class="modal-box">
-      <strong>Gracz</strong>
-      <div class="chips">
-        <button class="btn chip" data-name="Janusz">Janusz</button>
-        <button class="btn chip" data-name="Iwona">Iwona</button>
-        <button class="btn chip" data-name="Szymon">Szymon</button>
-        <button class="btn chip" data-name="Sylwia">Sylwia</button>
-      </div>
-      <input id="playerInput" maxlength="16" placeholder="Wpisz imię" />
-      <div class="topbar-group" style="justify-content:flex-end;">
-        <button class="btn" id="closePlayer">Zamknij</button>
-        <button class="btn btn-primary" id="savePlayer">Zapisz</button>
-      </div>
-    </div>
+  <div class="board-wrap">
+    <canvas id="board" width="300" height="600"></canvas>
   </div>
-
-  <div class="modal" id="modalScores">
-    <div class="modal-box">
-      <strong>Ranking TOP 15 (lokalny)</strong>
-      <ol id="scoresList"></ol>
-      <div class="topbar-group" style="justify-content:flex-end;">
-        <button class="btn btn-primary" id="closeScores">Zamknij</button>
-      </div>
-    </div>
+  <div class="controls">
+    <button id="cLeft">◀</button>
+    <button id="cRot">↻</button>
+    <button id="cDown">▼</button>
+    <button id="cDrop">⤓</button>
+    <button id="cRight">▶</button>
   </div>
+</div>
 
-  <script>
-    const COLS = 10, ROWS = 20;
-    const COLORS = [null, '#22d3ee', '#3b82f6', '#f97316', '#eab308', '#22c55e', '#a855f7', '#ef4444'];
-    const SHAPES = [
-      [[1,1,1,1]],
-      [[2,0,0],[2,2,2]],
-      [[0,0,3],[3,3,3]],
-      [[4,4],[4,4]],
-      [[0,5,5],[5,5,0]],
-      [[0,6,0],[6,6,6]],
-      [[7,7,0],[0,7,7]]
-    ];
+<div class="modal" id="modalPlayer">
+  <div class="card">
+    <strong>Wybierz gracza</strong>
+    <div class="chips" id="playerChips">
+      <button class="chip" data-name="Janusz">Janusz</button>
+      <button class="chip" data-name="Iwona">Iwona</button>
+      <button class="chip" data-name="Szymon">Szymon</button>
+      <button class="chip" data-name="Sylwia">Sylwia</button>
+      <button class="chip" data-name="Grażyna">Grażyna</button>
+      <button class="chip" data-name="Danuta">Danuta</button>
+      <button class="chip" data-name="Aneta">Aneta</button>
+      <button class="chip" data-name="Agnieszka">Agnieszka</button>
+    </div>
+    <input id="inpPlayer" placeholder="Albo wpisz inne imię" maxlength="20" />
+    <button class="primary" id="savePlayer">Zapisz</button>
+  </div>
+</div>
 
-    const SAVE_KEY = 'tetris_save_v1';
-    const SCORES_KEY = 'tetris_scores_v1';
-    const PLAYER_KEY = 'tetris_player_v1';
-    const SOUND_KEY = 'tetris_sound_v1';
+<div class="modal" id="modalScores">
+  <div class="card">
+    <strong>Ranking TOP 15 (wspólny)</strong>
+    <ol id="scoresList"></ol>
+    <button class="primary" id="closeScores">Zamknij</button>
+  </div>
+</div>
 
-    const boardCanvas = document.getElementById('board');
-    const ctx = boardCanvas.getContext('2d');
-    const nextCanvas = document.getElementById('next');
-    const nctx = nextCanvas.getContext('2d');
+<script>
+const DB_URL = 'https://klocki-bfd5a-default-rtdb.europe-west1.firebasedatabase.app';
+const COLS = 10, ROWS = 20, SIZE = 30;
+const SCORES_KEY = 'tetris_scores_v1', STATE_KEY = 'tetris_state_v1', PLAYER_KEY = 'tetris_player_v1';
+const SHAPES = [
+  [[1,1,1,1]],
+  [[1,1],[1,1]],
+  [[0,1,0],[1,1,1]],
+  [[1,0,0],[1,1,1]],
+  [[0,0,1],[1,1,1]],
+  [[1,1,0],[0,1,1]],
+  [[0,1,1],[1,1,0]]
+];
+const COLORS = ['#38bdf8','#facc15','#c084fc','#fb923c','#60a5fa','#4ade80','#f87171'];
 
-    let player = localStorage.getItem(PLAYER_KEY) || 'Gość';
-    let soundEnabled = localStorage.getItem(SOUND_KEY) !== '0';
-    let audioCtx = null;
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+let grid = Array.from({length:ROWS}, () => Array(COLS).fill(0));
+let player = localStorage.getItem(PLAYER_KEY) || 'Janusz';
+let score = 0, paused = false, gameOver = false, sound = true;
+let cur = null, dropAcc = 0, lastTime = 0, audioCtx = null;
 
-    let grid = makeGrid();
-    let current = null, nextPiece = null;
-    let score = 0, lines = 0, level = 1;
-    let running = false, gameOver = false;
-    let dropCounter = 0, lastTime = 0;
+function beep(f=440, d=0.06) {
+  if (!sound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = f; g.gain.value = 0.05;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + d);
+  } catch {}
+}
 
-    function playTone(freq, duration, type = 'sine', volume = 0.08) {
-      if (!soundEnabled) return;
-      try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
-        if (!audioCtx) audioCtx = new AudioContextClass();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
-      } catch {}
-    }
+function newPiece() {
+  const id = Math.floor(Math.random() * SHAPES.length);
+  const shape = SHAPES[id].map(r => [...r]);
+  return { id, shape, x: Math.floor((COLS - shape[0].length)/2), y: 0 };
+}
 
-    function playClearSound(cleared) {
-      const notes = cleared >= 4 ? [523, 659, 784, 1046] : [440, 587, 740];
-      notes.forEach((f, idx) => setTimeout(() => playTone(f, 0.12, 'triangle', 0.09), idx * 55));
-    }
+function collide(p, dx=0, dy=0, sh=p.shape) {
+  for (let y=0; y<sh.length; y++) for (let x=0; x<sh[y].length; x++) {
+    if (!sh[y][x]) continue;
+    const nx = p.x + x + dx, ny = p.y + y + dy;
+    if (nx<0 || nx>=COLS || ny>=ROWS) return true;
+    if (ny>=0 && grid[ny][nx]) return true;
+  }
+  return false;
+}
 
-    function makeGrid() {
-      return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
-    }
+function rotate(sh) { return sh[0].map((_, i) => sh.map(r => r[i]).reverse()); }
 
-    function randomPiece() {
-      const i = Math.floor(Math.random() * SHAPES.length);
-      const matrix = SHAPES[i].map(r => [...r]);
-      return { matrix, x: Math.floor((COLS - matrix[0].length) / 2), y: 0 };
-    }
+function merge() {
+  cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v && cur.y+y>=0) grid[cur.y+y][cur.x+x] = cur.id+1; }));
+  let cleared = 0;
+  for (let y=ROWS-1; y>=0; y--) {
+    if (grid[y].every(v => v>0)) { grid.splice(y,1); grid.unshift(Array(COLS).fill(0)); cleared++; y++; }
+  }
+  if (cleared) { score += [0,100,300,500,800][cleared] || cleared*200; beep(660,0.12); }
+  cur = newPiece();
+  if (collide(cur)) { gameOver = true; saveScore(); beep(180,0.3); }
+}
 
-    function resize() {
-      const wrap = document.getElementById('boardWrap');
-      const size = Math.floor(Math.min(wrap.clientWidth / COLS, wrap.clientHeight / ROWS));
-      boardCanvas.width = Math.max(10, size * COLS);
-      boardCanvas.height = Math.max(20, size * ROWS);
-      draw();
-    }
+function drawCell(x,y,color,alpha=1) {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.fillRect(x*SIZE+1, y*SIZE+1, SIZE-2, SIZE-2);
+  ctx.globalAlpha = 1;
+}
 
-    function collide(g, p) {
-      for (let y = 0; y < p.matrix.length; y++) {
-        for (let x = 0; x < p.matrix[y].length; x++) {
-          if (!p.matrix[y][x]) continue;
-          const nx = p.x + x, ny = p.y + y;
-          if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
-          if (ny >= 0 && g[ny][nx]) return true;
-        }
-      }
-      return false;
-    }
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (let y=0; y<ROWS; y++) for (let x=0; x<COLS; x++) if (grid[y][x]) drawCell(x,y,COLORS[grid[y][x]-1]);
+  if (cur) {
+    let gy = cur.y;
+    while (!collide(cur, 0, gy - cur.y + 1)) gy++;
+    cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v) drawCell(cur.x+x, gy+y, COLORS[cur.id], 0.22); }));
+    cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v) drawCell(cur.x+x, cur.y+y, COLORS[cur.id], 1); }));
+  }
+  document.getElementById('lblScore').textContent = score;
+  document.getElementById('lblPlayer').textContent = player;
+}
 
-    function getGhostY() {
-      if (!current) return 0;
-      let gy = current.y;
-      while (!collide(grid, { ...current, y: gy + 1 })) gy++;
-      return gy;
-    }
-
-    function merge() {
-      current.matrix.forEach((row, y) => row.forEach((v, x) => {
-        if (v && current.y + y >= 0) grid[current.y + y][current.x + x] = v;
-      }));
-    }
-
-    function sweep() {
-      let cleared = 0;
-      for (let y = ROWS - 1; y >= 0; y--) {
-        if (grid[y].every(v => v)) {
-          grid.splice(y, 1);
-          grid.unshift(Array(COLS).fill(0));
-          cleared++;
-          y++;
-        }
-      }
-      if (cleared) {
-        lines += cleared;
-        score += [0, 100, 300, 500, 800][cleared] * level;
-        level = Math.floor(lines / 10) + 1;
-        playClearSound(cleared);
-      }
-    }
-
-    function rotate(matrix) {
-      return matrix[0].map((_, i) => matrix.map(r => r[i]).reverse());
-    }
-
-    function move(dx) {
-      if (!running) return;
-      current.x += dx;
-      if (collide(grid, current)) current.x -= dx;
-      else playTone(210, 0.04, 'square', 0.03);
-      saveState();
-      draw();
-    }
-
-    function turn() {
-      if (!running) return;
-      const prev = current.matrix;
-      current.matrix = rotate(prev);
-      if (collide(grid, current)) current.matrix = prev;
-      else playTone(320, 0.05, 'triangle', 0.05);
-      saveState();
-      draw();
-    }
-
-    function dropStep(silent = false) {
-      if (!running) return;
-      current.y++;
-      if (collide(grid, current)) {
-        current.y--;
-        merge();
-        sweep();
-        if (!silent) playTone(140, 0.06, 'sine', 0.06);
-        current = nextPiece;
-        nextPiece = randomPiece();
-        if (collide(grid, current)) {
-          running = false;
-          gameOver = true;
-          playTone(130, 0.35, 'sawtooth', 0.08);
-          saveScore();
-          localStorage.removeItem(SAVE_KEY);
-          showOverlay(`Koniec gry • ${score} pkt`, 'Zagraj ponownie');
-        }
-      }
-      dropCounter = 0;
-      saveState();
-      updateHud();
-      draw();
-    }
-
-    function hardDrop() {
-      if (!running) return;
-      while (!collide(grid, { ...current, y: current.y + 1 })) {
-        current.y++;
-        score += 2;
-      }
-      playTone(180, 0.08, 'triangle', 0.07);
-      dropStep(true);
-    }
-
-    function updateHud() {
-      document.getElementById('score').textContent = score;
-      document.getElementById('level').textContent = level;
-      document.getElementById('lines').textContent = lines;
-      document.getElementById('btnPlayer').textContent = player;
-      document.getElementById('btnPause').textContent = running ? 'Pauza' : 'Start';
-      document.getElementById('btnSound').textContent = soundEnabled ? '🔊' : '🔇';
-    }
-
-    function drawCell(c, x, y, size, color, alpha = 1) {
-      c.save();
-      c.globalAlpha = alpha;
-      c.fillStyle = color;
-      c.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-      c.restore();
-    }
-
-    function draw() {
-      const size = boardCanvas.width / COLS || 20;
-      ctx.fillStyle = '#09090b';
-      ctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
-
-      grid.forEach((row, y) => row.forEach((v, x) => {
-        if (v) drawCell(ctx, x, y, size, COLORS[v]);
-      }));
-
-      if (current) {
-        const ghostY = getGhostY();
-        current.matrix.forEach((row, y) => row.forEach((v, x) => {
-          if (v) drawCell(ctx, current.x + x, ghostY + y, size, COLORS[v], 0.22);
-        }));
-        current.matrix.forEach((row, y) => row.forEach((v, x) => {
-          if (v) drawCell(ctx, current.x + x, current.y + y, size, COLORS[v]);
-        }));
-      }
-
-      nctx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
-      if (nextPiece) {
-        nextPiece.matrix.forEach((row, y) => row.forEach((v, x) => {
-          if (v) drawCell(nctx, x + 0.5, y + 0.5, 12, COLORS[v]);
-        }));
-      }
-    }
-
-    function showOverlay(text, btnLabel) {
-      document.getElementById('overlayText').textContent = text;
-      document.getElementById('btnPlay').textContent = btnLabel;
-      document.getElementById('overlay').classList.remove('hidden');
-    }
-
-    function hideOverlay() {
-      document.getElementById('overlay').classList.add('hidden');
-    }
-
-    function saveState() {
-      if (!current || gameOver) return;
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ grid, current, nextPiece, score, lines, level }));
-    }
-
-    function loadState() {
-      try {
-        const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
-        if (!raw) return false;
-        grid = raw.grid;
-        current = raw.current;
-        nextPiece = raw.nextPiece;
-        score = raw.score;
-        lines = raw.lines;
-        level = raw.level;
-        return true;
-      } catch {
-        return false;
-      }
-    }
-
-    function saveScore() {
-      if (score <= 0) return;
-      const list = JSON.parse(localStorage.getItem(SCORES_KEY) || '[]');
-      list.push({ name: player, score, date: new Date().toLocaleDateString('pl-PL') });
-      list.sort((a, b) => b.score - a.score);
-      localStorage.setItem(SCORES_KEY, JSON.stringify(list.slice(0, 15)));
-    }
-
-    function startNew() {
-      grid = makeGrid();
-      current = randomPiece();
-      nextPiece = randomPiece();
-      score = 0; lines = 0; level = 1;
-      gameOver = false;
-      running = true;
-      hideOverlay();
-      updateHud();
-      draw();
-    }
-
-    function loop(time = 0) {
-      const dt = time - lastTime;
-      lastTime = time;
-      if (running) {
-        dropCounter += dt;
-        const speed = Math.max(120, 800 - (level - 1) * 60);
-        if (dropCounter > speed) dropStep(true);
-      }
-      requestAnimationFrame(loop);
-    }
-
-    document.querySelectorAll('.ctrl').forEach(btn => {
-      btn.addEventListener('pointerdown', e => {
-        e.preventDefault();
-        const act = btn.dataset.act;
-        if (act === 'left') move(-1);
-        if (act === 'right') move(1);
-        if (act === 'rotate') turn();
-        if (act === 'down') dropStep(true);
-        if (act === 'drop') hardDrop();
-      });
+async function pushScoreRemote(entry) {
+  try {
+    await fetch(`${DB_URL}/scores.json`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(entry)
     });
+  } catch {}
+}
 
-    document.getElementById('btnSound').onclick = () => {
-      soundEnabled = !soundEnabled;
-      localStorage.setItem(SOUND_KEY, soundEnabled ? '1' : '0');
-      updateHud();
-      if (soundEnabled) playTone(520, 0.08, 'triangle', 0.07);
-    };
+async function fetchScoresRemote() {
+  try {
+    const r = await fetch(`${DB_URL}/scores.json`);
+    if (!r.ok) return [];
+    const data = await r.json();
+    if (!data) return [];
+    return Object.values(data).filter(x => x && typeof x.score === 'number').sort((a,b) => b.score - a.score).slice(0,15);
+  } catch { return []; }
+}
 
-    document.getElementById('btnPlay').onclick = () => {
-      if (!current || gameOver) startNew();
-      else { running = true; hideOverlay(); updateHud(); }
-    };
+async function saveScore() {
+  if (score <= 0) return;
+  const entry = { name:player, score, date:new Date().toLocaleDateString('pl-PL'), ts:Date.now() };
+  const local = JSON.parse(localStorage.getItem(SCORES_KEY) || '[]');
+  local.push(entry);
+  local.sort((a,b) => b.score - a.score);
+  localStorage.setItem(SCORES_KEY, JSON.stringify(local.slice(0,15)));
+  await pushScoreRemote(entry);
+}
 
-    document.getElementById('btnPause').onclick = () => {
-      if (gameOver) return startNew();
-      if (!current) return startNew();
-      running = !running;
-      if (!running) showOverlay('Pauza', 'Wznów');
-      else hideOverlay();
-      updateHud();
-    };
+function saveState() {
+  if (gameOver) return localStorage.removeItem(STATE_KEY);
+  localStorage.setItem(STATE_KEY, JSON.stringify({ grid, cur, score, player }));
+}
 
-    document.getElementById('btnReset').onclick = startNew;
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
+    if (s && Array.isArray(s.grid)) { grid = s.grid; cur = s.cur || newPiece(); score = s.score || 0; }
+    else cur = newPiece();
+  } catch { cur = newPiece(); }
+}
 
-    document.getElementById('btnPlayer').onclick = () => {
-      document.getElementById('playerInput').value = player;
-      document.getElementById('modalPlayer').classList.add('open');
-    };
-    document.querySelectorAll('.chip').forEach(c => {
-      c.onclick = () => { document.getElementById('playerInput').value = c.dataset.name; };
-    });
-    document.getElementById('closePlayer').onclick = () => document.getElementById('modalPlayer').classList.remove('open');
-    document.getElementById('savePlayer').onclick = () => {
-      player = (document.getElementById('playerInput').value || 'Gość').trim();
-      localStorage.setItem(PLAYER_KEY, player);
-      document.getElementById('modalPlayer').classList.remove('open');
-      updateHud();
-    };
+function move(dx) { if (!paused && !gameOver && !collide(cur, dx, 0)) { cur.x += dx; beep(320,0.03); draw(); } }
+function rot() { if (!paused && !gameOver) { const n = rotate(cur.shape); if (!collide(cur,0,0,n)) { cur.shape = n; beep(520,0.04); draw(); } } }
+function stepDown() { if (paused || gameOver) return; if (!collide(cur,0,1)) cur.y++; else merge(); draw(); }
+function hardDrop() { if (paused || gameOver) return; while (!collide(cur,0,1)) cur.y++; merge(); draw(); }
 
-    document.getElementById('btnScores').onclick = () => {
-      const list = JSON.parse(localStorage.getItem(SCORES_KEY) || '[]');
-      const ol = document.getElementById('scoresList');
-      ol.innerHTML = list.length
-        ? list.map(x => `<li><strong>${x.name}</strong> — ${x.score} pkt</li>`).join('')
-        : '<li>Brak wyników</li>';
-      document.getElementById('modalScores').classList.add('open');
-    };
-    document.getElementById('closeScores').onclick = () => document.getElementById('modalScores').classList.remove('open');
+function resetGame() {
+  grid = Array.from({length:ROWS}, () => Array(COLS).fill(0));
+  score = 0; gameOver = false; paused = false; cur = newPiece();
+  localStorage.removeItem(STATE_KEY);
+  document.getElementById('btnPause').textContent = 'Pauza';
+  draw();
+}
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && running) {
-        running = false;
-        saveState();
-        showOverlay('Pauza', 'Wznów');
-        updateHud();
-      }
-    });
+document.getElementById('cLeft').onclick = () => move(-1);
+document.getElementById('cRight').onclick = () => move(1);
+document.getElementById('cRot').onclick = rot;
+document.getElementById('cDown').onclick = stepDown;
+document.getElementById('cDrop').onclick = hardDrop;
+document.getElementById('btnSound').onclick = (e) => { sound = !sound; e.target.textContent = sound ? '🔊' : '🔇'; };
+document.getElementById('btnPause').onclick = (e) => {
+  if (gameOver) return resetGame();
+  paused = !paused;
+  e.target.textContent = paused ? 'Wznów' : 'Pauza';
+};
 
-    window.addEventListener('resize', resize);
-    if (loadState()) {
-      showOverlay(`Zapisano • ${score} pkt`, 'Wznów');
-    } else {
-      nextPiece = randomPiece();
-    }
-    updateHud();
-    resize();
-    requestAnimationFrame(loop);
-  </script>
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') move(-1);
+  if (e.key === 'ArrowRight') move(1);
+  if (e.key === 'ArrowUp') rot();
+  if (e.key === 'ArrowDown') stepDown();
+  if (e.key === ' ') { e.preventDefault(); hardDrop(); }
+});
+
+const modalPlayer = document.getElementById('modalPlayer');
+const inpPlayer = document.getElementById('inpPlayer');
+function syncChips() {
+  document.querySelectorAll('#playerChips .chip').forEach(b => b.classList.toggle('active', b.dataset.name === player));
+}
+document.getElementById('btnPlayer').onclick = () => { inpPlayer.value = ''; syncChips(); modalPlayer.classList.add('open'); };
+document.querySelectorAll('#playerChips .chip').forEach(b => b.onclick = () => { player = b.dataset.name; inpPlayer.value = ''; syncChips(); });
+document.getElementById('savePlayer').onclick = () => {
+  const v = inpPlayer.value.trim();
+  if (v) player = v;
+  localStorage.setItem(PLAYER_KEY, player);
+  modalPlayer.classList.remove('open');
+  draw();
+};
+
+const modalScores = document.getElementById('modalScores');
+document.getElementById('closeScores').onclick = () => modalScores.classList.remove('open');
+document.getElementById('btnScores').onclick = async () => {
+  const ol = document.getElementById('scoresList');
+  const local = JSON.parse(localStorage.getItem(SCORES_KEY) || '[]');
+  const render = (items) => {
+    ol.innerHTML = items.length
+      ? items.map(x => `<li><strong>${x.name}</strong> — ${x.score} pkt (${x.date || ''})</li>`).join('')
+      : '<li>Brak wyników</li>';
+  };
+  render(local.slice(0,15));
+  modalScores.classList.add('open');
+
+  const remote = await fetchScoresRemote();
+  if (!remote.length) return;
+  const map = new Map();
+  [...remote, ...local].forEach(x => {
+    if (!x || typeof x.score !== 'number') return;
+    map.set(`${x.name}|${x.score}|${x.ts || x.date || ''}`, x);
+  });
+  const merged = [...map.values()].sort((a,b) => b.score - a.score).slice(0,15);
+  localStorage.setItem(SCORES_KEY, JSON.stringify(merged));
+  render(merged);
+};
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveState(); });
+
+function loop(t=0) {
+  const dt = t - lastTime; lastTime = t;
+  if (!paused && !gameOver) {
+    dropAcc += dt;
+    if (dropAcc >= 650) { dropAcc = 0; stepDown(); }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loadState();
+draw();
+requestAnimationFrame(loop);
+</script>
 </body>
 </html>
