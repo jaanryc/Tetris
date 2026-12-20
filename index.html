@@ -5,17 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Tetris</title>
   <style>
-    :root { --bg:#0b0f17; --panel:#141b29; --text:#f3f4f6; --muted:#9ca3af; --accent:#38bdf8; --safe-b:env(safe-area-inset-bottom,0px); }
+    :root { --bg:#0b0f17; --panel:#141b29; --text:#f3f4f6; --muted:#9ca3af; --accent:#38bdf8; --danger:#ef4444; --safe-b:env(safe-area-inset-bottom,0px); }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
     html,body { margin:0; padding:0; width:100%; height:100dvh; overflow:hidden; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
     .app { display:flex; flex-direction:column; height:100dvh; padding:8px 10px calc(10px + var(--safe-b)); gap:8px; max-width:520px; margin:0 auto; }
-    .top { display:flex; justify-content:space-between; align-items:center; gap:6px; background:var(--panel); padding:8px 10px; border-radius:12px; font-size:13px; }
+    .top { display:flex; justify-content:space-between; align-items:center; gap:6px; background:var(--panel); padding:8px 10px; border-radius:12px; font-size:13px; flex-wrap:wrap; }
     .top b { color:var(--accent); }
-    .btns { display:flex; gap:6px; }
+    .btns { display:flex; gap:6px; flex-wrap:wrap; }
     button { border:0; border-radius:10px; background:#233047; color:var(--text); padding:7px 10px; font-weight:600; font-size:12px; cursor:pointer; }
     button.primary { background:var(--accent); color:#06121a; }
+    button.danger { background:var(--danger); color:#fff; }
     .board-wrap { flex:1; min-height:0; display:flex; justify-content:center; align-items:center; position:relative; }
     canvas#board { height:100%; max-height:100%; aspect-ratio:1/2; background:#06090f; border:2px solid #26344d; border-radius:10px; }
+    .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:rgba(6,9,15,.72); border-radius:10px; text-align:center; padding:16px; }
+    .overlay.hidden { display:none; }
     .controls { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
     .controls button { padding:14px 4px; font-size:16px; border-radius:12px; background:#1c2638; }
     .modal { position:fixed; inset:0; background:rgba(0,0,0,.75); display:none; align-items:center; justify-content:center; padding:16px; z-index:20; }
@@ -33,14 +36,21 @@
   <div class="top">
     <div>Gracz: <b id="lblPlayer">Janusz</b> · Pkt: <b id="lblScore">0</b></div>
     <div class="btns">
+      <button class="primary" id="btnStart">Start</button>
+      <button class="danger" id="btnEnd">Zakończ</button>
       <button id="btnPlayer">Gracz</button>
       <button id="btnScores">TOP 15</button>
       <button id="btnSound">🔊</button>
-      <button class="primary" id="btnPause">Pauza</button>
+      <button id="btnPause">Pauza</button>
     </div>
   </div>
   <div class="board-wrap">
     <canvas id="board" width="300" height="600"></canvas>
+    <div class="overlay" id="overlay">
+      <strong id="overlayTitle">Gotowy do gry</strong>
+      <div id="overlaySub" style="font-size:13px;color:#cbd5e1;">Kliknij Start, aby rozpocząć rundę.</div>
+      <button class="primary" id="btnOverlayStart" style="padding:10px 18px;font-size:14px;">Start</button>
+    </div>
   </div>
   <div class="controls">
     <button id="cLeft">◀</button>
@@ -94,9 +104,13 @@ const COLORS = ['#38bdf8','#facc15','#c084fc','#fb923c','#60a5fa','#4ade80','#f8
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlayTitle');
+const overlaySub = document.getElementById('overlaySub');
+
 let grid = Array.from({length:ROWS}, () => Array(COLS).fill(0));
 let player = localStorage.getItem(PLAYER_KEY) || 'Janusz';
-let score = 0, paused = false, gameOver = false, sound = true;
+let score = 0, paused = false, gameOver = false, started = false, scoreSaved = false, sound = true;
 let cur = null, dropAcc = 0, lastTime = 0, audioCtx = null;
 
 function beep(f=440, d=0.06) {
@@ -128,35 +142,21 @@ function collide(p, dx=0, dy=0, sh=p.shape) {
 
 function rotate(sh) { return sh[0].map((_, i) => sh.map(r => r[i]).reverse()); }
 
-function merge() {
-  cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v && cur.y+y>=0) grid[cur.y+y][cur.x+x] = cur.id+1; }));
-  let cleared = 0;
-  for (let y=ROWS-1; y>=0; y--) {
-    if (grid[y].every(v => v>0)) { grid.splice(y,1); grid.unshift(Array(COLS).fill(0)); cleared++; y++; }
+function syncOverlay() {
+  if (started && !gameOver) {
+    overlay.classList.add('hidden');
+    return;
   }
-  if (cleared) { score += [0,100,300,500,800][cleared] || cleared*200; beep(660,0.12); }
-  cur = newPiece();
-  if (collide(cur)) { gameOver = true; saveScore(); beep(180,0.3); }
-}
-
-function drawCell(x,y,color,alpha=1) {
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = color;
-  ctx.fillRect(x*SIZE+1, y*SIZE+1, SIZE-2, SIZE-2);
-  ctx.globalAlpha = 1;
-}
-
-function draw() {
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  for (let y=0; y<ROWS; y++) for (let x=0; x<COLS; x++) if (grid[y][x]) drawCell(x,y,COLORS[grid[y][x]-1]);
-  if (cur) {
-    let gy = cur.y;
-    while (!collide(cur, 0, gy - cur.y + 1)) gy++;
-    cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v) drawCell(cur.x+x, gy+y, COLORS[cur.id], 0.22); }));
-    cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v) drawCell(cur.x+x, cur.y+y, COLORS[cur.id], 1); }));
+  overlay.classList.remove('hidden');
+  if (gameOver) {
+    overlayTitle.textContent = 'Koniec gry';
+    overlaySub.textContent = `Wynik: ${score} pkt. Kliknij Start, aby zagrać ponownie.`;
+    document.getElementById('btnOverlayStart').textContent = 'Zagraj ponownie';
+  } else {
+    overlayTitle.textContent = 'Gotowy do gry';
+    overlaySub.textContent = 'Kliknij Start, aby rozpocząć rundę.';
+    document.getElementById('btnOverlayStart').textContent = 'Start';
   }
-  document.getElementById('lblScore').textContent = score;
-  document.getElementById('lblPlayer').textContent = player;
 }
 
 async function pushScoreRemote(entry) {
@@ -178,7 +178,8 @@ async function fetchScoresRemote() {
 }
 
 async function saveScore() {
-  if (score <= 0) return;
+  if (scoreSaved || score <= 0) return;
+  scoreSaved = true;
   const entry = { name:player, score, date:new Date().toLocaleDateString('pl-PL'), ts:Date.now() };
   const local = JSON.parse(localStorage.getItem(SCORES_KEY) || '[]');
   local.push(entry);
@@ -187,32 +188,93 @@ async function saveScore() {
   await pushScoreRemote(entry);
 }
 
-function saveState() {
-  if (gameOver) return localStorage.removeItem(STATE_KEY);
-  localStorage.setItem(STATE_KEY, JSON.stringify({ grid, cur, score, player }));
+function merge() {
+  cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v && cur.y+y>=0) grid[cur.y+y][cur.x+x] = cur.id+1; }));
+  let cleared = 0;
+  for (let y=ROWS-1; y>=0; y--) {
+    if (grid[y].every(v => v>0)) { grid.splice(y,1); grid.unshift(Array(COLS).fill(0)); cleared++; y++; }
+  }
+  if (cleared) { score += [0,100,300,500,800][cleared] || cleared*200; beep(660,0.12); }
+  cur = newPiece();
+  if (collide(cur)) {
+    gameOver = true;
+    started = false;
+    saveScore();
+    syncOverlay();
+    beep(180,0.3);
+  }
 }
 
-function loadState() {
-  try {
-    const s = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
-    if (s && Array.isArray(s.grid)) { grid = s.grid; cur = s.cur || newPiece(); score = s.score || 0; }
-    else cur = newPiece();
-  } catch { cur = newPiece(); }
+function drawCell(x,y,color,alpha=1) {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.fillRect(x*SIZE+1, y*SIZE+1, SIZE-2, SIZE-2);
+  ctx.globalAlpha = 1;
 }
 
-function move(dx) { if (!paused && !gameOver && !collide(cur, dx, 0)) { cur.x += dx; beep(320,0.03); draw(); } }
-function rot() { if (!paused && !gameOver) { const n = rotate(cur.shape); if (!collide(cur,0,0,n)) { cur.shape = n; beep(520,0.04); draw(); } } }
-function stepDown() { if (paused || gameOver) return; if (!collide(cur,0,1)) cur.y++; else merge(); draw(); }
-function hardDrop() { if (paused || gameOver) return; while (!collide(cur,0,1)) cur.y++; merge(); draw(); }
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (let y=0; y<ROWS; y++) for (let x=0; x<COLS; x++) if (grid[y][x]) drawCell(x,y,COLORS[grid[y][x]-1]);
+  if (cur && (started || gameOver)) {
+    let gy = cur.y;
+    while (!collide(cur, 0, gy - cur.y + 1)) gy++;
+    cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v) drawCell(cur.x+x, gy+y, COLORS[cur.id], 0.22); }));
+    cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v) drawCell(cur.x+x, cur.y+y, COLORS[cur.id], 1); }));
+  }
+  document.getElementById('lblScore').textContent = score;
+  document.getElementById('lblPlayer').textContent = player;
+}
 
-function resetGame() {
+function startGame() {
   grid = Array.from({length:ROWS}, () => Array(COLS).fill(0));
-  score = 0; gameOver = false; paused = false; cur = newPiece();
+  score = 0;
+  paused = false;
+  gameOver = false;
+  started = true;
+  scoreSaved = false;
+  dropAcc = 0;
+  cur = newPiece();
   localStorage.removeItem(STATE_KEY);
   document.getElementById('btnPause').textContent = 'Pauza';
+  syncOverlay();
   draw();
 }
 
+async function endGame() {
+  if (!started && !gameOver) return;
+  started = false;
+  paused = false;
+  gameOver = true;
+  await saveScore();
+  localStorage.removeItem(STATE_KEY);
+  document.getElementById('btnPause').textContent = 'Pauza';
+  syncOverlay();
+  draw();
+}
+
+function saveState() {
+  if (!started || gameOver) return localStorage.removeItem(STATE_KEY);
+  localStorage.setItem(STATE_KEY, JSON.stringify({ grid, cur, score, player, started:true }));
+}
+
+function loadState() {
+  cur = newPiece();
+  started = false;
+  gameOver = false;
+  paused = false;
+  score = 0;
+  scoreSaved = false;
+  syncOverlay();
+}
+
+function move(dx) { if (started && !paused && !gameOver && !collide(cur, dx, 0)) { cur.x += dx; beep(320,0.03); draw(); } }
+function rot() { if (started && !paused && !gameOver) { const n = rotate(cur.shape); if (!collide(cur,0,0,n)) { cur.shape = n; beep(520,0.04); draw(); } } }
+function stepDown() { if (!started || paused || gameOver) return; if (!collide(cur,0,1)) cur.y++; else merge(); draw(); }
+function hardDrop() { if (!started || paused || gameOver) return; while (!collide(cur,0,1)) cur.y++; merge(); draw(); }
+
+document.getElementById('btnStart').onclick = startGame;
+document.getElementById('btnOverlayStart').onclick = startGame;
+document.getElementById('btnEnd').onclick = endGame;
 document.getElementById('cLeft').onclick = () => move(-1);
 document.getElementById('cRight').onclick = () => move(1);
 document.getElementById('cRot').onclick = rot;
@@ -220,12 +282,13 @@ document.getElementById('cDown').onclick = stepDown;
 document.getElementById('cDrop').onclick = hardDrop;
 document.getElementById('btnSound').onclick = (e) => { sound = !sound; e.target.textContent = sound ? '🔊' : '🔇'; };
 document.getElementById('btnPause').onclick = (e) => {
-  if (gameOver) return resetGame();
+  if (!started || gameOver) return;
   paused = !paused;
   e.target.textContent = paused ? 'Wznów' : 'Pauza';
 };
 
 document.addEventListener('keydown', (e) => {
+  if (!started || paused || gameOver) return;
   if (e.key === 'ArrowLeft') move(-1);
   if (e.key === 'ArrowRight') move(1);
   if (e.key === 'ArrowUp') rot();
@@ -277,7 +340,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveS
 
 function loop(t=0) {
   const dt = t - lastTime; lastTime = t;
-  if (!paused && !gameOver) {
+  if (started && !paused && !gameOver) {
     dropAcc += dt;
     if (dropAcc >= 650) { dropAcc = 0; stepDown(); }
   }
