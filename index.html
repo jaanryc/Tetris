@@ -26,6 +26,10 @@
     .controls { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
     .controls.hidden { display:none; }
     .controls button { padding:14px 4px; font-size:16px; border-radius:12px; background:#1c2638; }
+    .dpad { display:grid; grid-template-columns:repeat(3,64px); grid-template-rows:repeat(2,54px); gap:6px; justify-content:center; align-items:center; }
+    .dpad.hidden { display:none; }
+    .dpad button { width:64px; height:54px; font-size:18px; border-radius:12px; background:#1c2638; padding:0; }
+    .dpad .empty { visibility:hidden; pointer-events:none; }
     .modal { position:fixed; inset:0; background:rgba(0,0,0,.75); display:none; align-items:center; justify-content:center; padding:16px; z-index:20; }
     .modal.open { display:flex; }
     .card { width:100%; max-width:380px; background:var(--panel); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px; max-height:82dvh; overflow:auto; }
@@ -54,7 +58,7 @@
     <canvas id="board" width="300" height="600"></canvas>
     <div class="overlay" id="overlay">
       <strong id="overlayTitle" style="font-size:20px;">Wybierz grę</strong>
-      <div id="overlaySub" style="font-size:13px;color:#cbd5e1;">Klocki albo Żabka — wspólny ranking TOP 15.</div>
+      <div id="overlaySub" style="font-size:13px;color:#cbd5e1;">Klocki albo Żabka — wspólny wybór gracza i ranking TOP 15.</div>
       <div class="menu-choices" id="menuChoices">
         <button class="primary" id="pickTetris">Klocki</button>
         <button class="frog" id="pickFrog">Żabka</button>
@@ -68,6 +72,14 @@
     <button id="cDown">▼</button>
     <button id="cDrop">⤓</button>
     <button id="cRight">▶</button>
+  </div>
+  <div class="dpad hidden" id="frogControls">
+    <span class="empty"></span>
+    <button id="fUp">W ▲</button>
+    <span class="empty"></span>
+    <button id="fLeft">A ◀</button>
+    <button id="fDown">S ▼</button>
+    <button id="fRight">D ▶</button>
   </div>
 </div>
 
@@ -109,6 +121,7 @@ const overlaySub = document.getElementById('overlaySub');
 const menuChoices = document.getElementById('menuChoices');
 const btnOverlayStart = document.getElementById('btnOverlayStart');
 const tetrisControls = document.getElementById('tetrisControls');
+const frogControls = document.getElementById('frogControls');
 
 let gameMode = null;
 let player = localStorage.getItem(PLAYER_KEY) || 'Janusz';
@@ -324,6 +337,7 @@ function syncUI() {
   document.getElementById('lblScore').textContent = score;
   canvas.classList.toggle('frog-mode', gameMode === 'frog');
   tetrisControls.classList.toggle('hidden', gameMode !== 'tetris');
+  frogControls.classList.toggle('hidden', gameMode !== 'frog');
 
   if (!gameMode) {
     overlay.classList.remove('hidden');
@@ -401,8 +415,14 @@ document.getElementById('cRot').onclick = () => { if (started && !paused && !gam
 document.getElementById('cDown').onclick = () => { if (started && !paused && !gameOver) { if (!tCollide(cur,0,1)) cur.y++; else tMerge(); draw(); } };
 document.getElementById('cDrop').onclick = () => { if (started && !paused && !gameOver) { while (!tCollide(cur,0,1)) cur.y++; tMerge(); draw(); } };
 
+document.getElementById('fUp').onclick = () => { fStep(0,-1); draw(); };
+document.getElementById('fDown').onclick = () => { fStep(0,1); draw(); };
+document.getElementById('fLeft').onclick = () => { fStep(-1,0); draw(); };
+document.getElementById('fRight').onclick = () => { fStep(1,0); draw(); };
+
 document.addEventListener('keydown', (e) => {
   if (!started || paused || gameOver) return;
+  const k = e.key.toLowerCase();
   if (gameMode === 'tetris') {
     if (e.key === 'ArrowLeft' && !tCollide(cur,-1,0)) cur.x--;
     if (e.key === 'ArrowRight' && !tCollide(cur,1,0)) cur.x++;
@@ -411,10 +431,10 @@ document.addEventListener('keydown', (e) => {
     if (e.key === ' ') { e.preventDefault(); while (!tCollide(cur,0,1)) cur.y++; tMerge(); }
     draw();
   } else if (gameMode === 'frog') {
-    if (e.key === 'ArrowLeft') fStep(-1,0);
-    if (e.key === 'ArrowRight') fStep(1,0);
-    if (e.key === 'ArrowUp') fStep(0,-1);
-    if (e.key === 'ArrowDown') fStep(0,1);
+    if (e.key === 'ArrowLeft' || k === 'a') fStep(-1,0);
+    if (e.key === 'ArrowRight' || k === 'd') fStep(1,0);
+    if (e.key === 'ArrowUp' || k === 'w') fStep(0,-1);
+    if (e.key === 'ArrowDown' || k === 's') fStep(0,1);
     draw();
   }
 });
