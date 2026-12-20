@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Tetris</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #09090b;
+      color: #f4f4f5;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      padding: max(8px, env(safe-area-inset-top)) 10px 0;
+      gap: 8px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .topbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn {
+      background: #18181b;
+      color: #f4f4f5;
+      border: 1px solid #27272a;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .btn-primary {
+      background: #4f46e5;
+      border-color: #6366f1;
+    }
+
+    .stage {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .board-wrap {
+      position: relative;
+      flex: 1 1 0%;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      border: 1px solid #27272a;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    canvas#board {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 9, 11, 0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .sidebar {
+      width: 92px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 12px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .card-label {
+      font-size: 10px;
+      color: #a1a1aa;
+      letter-spacing: 0.04em;
+    }
+
+    .card-val {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 2px;
+      color: #60a5fa;
+    }
+
+    canvas#next {
+      display: block;
+      margin: 6px auto 0;
+    }
+
+    .controls {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      padding-bottom: max(72px, calc(env(safe-area-inset-bottom) + 60px));
+      touch-action: none;
+    }
+
+    .ctrl {
+      height: 54px;
+      border-radius: 14px;
+      border: 1px solid #27272a;
+      background: #18181b;
+      color: #f4f4f5;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .ctrl:active {
+      background: #3f3f46;
+      transform: scale(0.96);
+    }
+
+    .ctrl-drop {
+      background: #4f46e5;
+      border-color: #6366f1;
+    }
+
+    .footer-note {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+      text-align: center;
+      font-size: 12px;
+      color: #a1a1aa;
+      background: #09090b;
+      border-top: 1px solid #18181b;
+      z-index: 5;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 360px;
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #3f3f46;
+      background: #09090b;
+      color: #fff;
+      font-size: 14px;
+    }
+
+    ol {
+      margin: 0;
+      padding-left: 20px;
+      max-height: 240px;
+      overflow: auto;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="topbar-group">
+        <button class="btn" id="btnPlayer">Gość</button>
+        <button class="btn" id="btnScores">TOP 15</button>
+      </div>
+      <div class="topbar-group">
+        <button class="btn btn-primary" id="btnPause">Start</button>
+        <button class="btn" id="btnReset">↻</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="board-wrap" id="boardWrap">
+        <canvas id="board"></canvas>
+        <div class="overlay" id="overlay">
+          <div style="font-size:28px;font-weight:800;color:#60a5fa;">TETRIS</div>
+          <div id="overlayText" style="font-size:14px;color:#d4d4d8;">Gotowy do gry</div>
+          <button class="btn btn-primary" id="btnPlay" style="padding:12px 24px;font-size:16px;">Zagraj</button>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <div class="card">
+          <div class="card-label">NAST.</div>
+          <canvas id="next" width="64" height="48"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-label">PUNKTY</div>
+          <div class="card-val" id="score">0</div>
+        </div>
+        <div class="card">
+          <div class="card-label">POZ.</div>
+          <div class="card-val" id="level">1</div>
+        </div>
+        <div class="card">
+          <div class="card-label">LINIE</div>
+          <div class="card-val" id="lines">0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl" data-act="left">←</button>
+      <button class="ctrl" data-act="rotate">↻</button>
+      <button class="ctrl" data-act="down">↓</button>
+      <button class="ctrl" data-act="right">→</button>
+      <button class="ctrl ctrl-drop" data-act="drop">⤓</button>
+    </div>
+  </div>
+
+  <div class="footer-note">Tetris • wspólny link</div>
+
+  <div class="modal" id="modalPlayer">
+    <div class="modal-box">
+      <strong>Gracz</strong>
+      <div class="chips">
+        <button class="btn chip" data-name="Janusz">Janusz</button>
+        <button class="btn chip" data-name="Iwona">Iwona</button>
+        <button class="btn chip" data-name="Szymon">Szymon</button>
+        <button class="btn chip" data-name="Sylwia">Sylwia</button>
+      </div>
+      <input id="playerInput" maxlength="16" placeholder="Wpisz imię" />
+      <div class="topbar-group" style="justify-content:flex-end;">
+        <button class="btn" id="closePlayer">Zamknij</button>
+        <button class="btn btn-primary" id="savePlayer">Zapisz</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modalScores">
+    <div class="modal-box">
+      <strong>Ranking TOP 15 (lokalny)</strong>
+      <ol id="scoresList"></ol>
+      <div class="topbar-group" style="justify-content:flex-end;">
+        <button class="btn btn-primary" id="closeScores">Zamknij</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COLS = 10, ROWS = 20;
+    const COLORS = [null, '#22d3ee', '#3b82f6', '#f97316', '#eab308', '#22c55e', '#a855f7', '#ef4444'];
+    const SHAPES = [
+      [[1,1,1,1]],
+      [[2,0,0],[2,2,2]],
+      [[0,0,3],[3,3,3]],
+      [[4,4],[4,4]],
+      [[0,5,5],[5,5,0]],
+      [[0,6,0],[6,6,6]],
+      [[7,7,0],[0,7,7]]
+    ];
+
+    const SAVE_KEY = 'tetris_save_v1';
+    const SCORES_KEY = 'tetris_scores_v1';
+    const PLAYER_KEY = 'tetris_player_v1';
+
+    const boardCanvas = document.getElementById('board');
+    const ctx = boardCanvas.getContext('2d');
+    const nextCanvas = document.getElementById('next');
+    const nctx = nextCanvas.getContext('2d');
+
+    let player = localStorage.getItem(PLAYER_KEY) || 'Gość';
+    let grid = makeGrid();
+    let current = null, nextPiece = null;
+    let score = 0, lines = 0, level = 1;
+    let running = false, gameOver = false;
+    let dropCounter = 0, lastTime = 0;
+
+    function makeGrid() {
+      return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    }
+
+    function randomPiece() {
+      const i = Math.floor(Math.random() * SHAPES.length);
+      const matrix = SHAPES[i].map(r => [...r]);
+      return { matrix, x: Math.floor((COLS - matrix[0].length) / 2), y: 0 };
+    }
+
+    function resize() {
+      const wrap = document.getElementById('boardWrap');
+      const size = Math.floor(Math.min(wrap.clientWidth / COLS, wrap.clientHeight / ROWS));
+      boardCanvas.width = Math.max(10, size * COLS);
+      boardCanvas.height = Math.max(20, size * ROWS);
+      draw();
+    }
+
+    function collide(g, p) {
+      for (let y = 0; y < p.matrix.length; y++) {
+        for (let x = 0; x < p.matrix[y].length; x++) {
+          if (!p.matrix[y][x]) continue;
+          const nx = p.x + x, ny = p.y + y;
+          if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+          if (ny >= 0 && g[ny][nx]) return true;
+        }
+      }
+      return false;
+    }
+
+    function merge() {
+      current.matrix.forEach((row, y) => row.forEach((v, x) => {
+        if (v && current.y + y >= 0) grid[current.y + y][current.x + x] = v;
+      }));
+    }
+
+    function sweep() {
+      let cleared = 0;
+      for (let y = ROWS - 1; y >= 0; y--) {
+        if (grid[y].every(v => v)) {
+          grid.splice(y, 1);
+          grid.unshift(Array(COLS).fill(0));
+          cleared++;
+          y++;
+        }
+      }
+      if (cleared) {
+        lines += cleared;
+        score += [0, 100, 300, 500, 800][cleared] * level;
+        level = Math.floor(lines / 10) + 1;
+      }
+    }
+
+    function rotate(matrix) {
+      return matrix[0].map((_, i) => matrix.map(r => r[i]).reverse());
+    }
+
+    function move(dx) {
+      if (!running) return;
+      current.x += dx;
+      if (collide(grid, current)) current.x -= dx;
+      saveState();
+      draw();
+    }
+
+    function turn() {
+      if (!running) return;
+      const prev = current.matrix;
+      current.matrix = rotate(prev);
+      if (collide(grid, current)) current.matrix = prev;
+      saveState();
+      draw();
+    }
+
+    function dropStep() {
+      if (!running) return;
+      current.y++;
+      if (collide(grid, current)) {
+        current.y--;
+        merge();
+        sweep();
+        current = nextPiece;
+        nextPiece = randomPiece();
+        if (collide(grid, current)) {
+          running = false;
+          gameOver = true;
+          saveScore();
+          localStorage.removeItem(SAVE_KEY);
+          showOverlay(`Koniec gry • ${score} pkt`, 'Zagraj ponownie');
+        }
+      }
+      dropCounter = 0;
+      saveState();
+      updateHud();
+      draw();
+    }
+
+    function hardDrop() {
+      if (!running) return;
+      while (!collide(grid, { ...current, y: current.y + 1 })) {
+        current.y++;
+        score += 2;
+      }
+      dropStep();
+    }
+
+    function updateHud() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('level').textContent = level;
+      document.getElementById('lines').textContent = lines;
+      document.getElementById('btnPlayer').textContent = player;
+      document.getElementById('btnPause').textContent = running ? 'Pauza' : 'Start';
+    }
+
+    function drawCell(c, x, y, size, color) {
+      c.fillStyle = color;
+      c.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+    }
+
+    function draw() {
+      const size = boardCanvas.width / COLS || 20;
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
+
+      grid.forEach((row, y) => row.forEach((v, x) => {
+        if (v) drawCell(ctx, x, y, size, COLORS[v]);
+      }));
+
+      if (current) {
+        current.matrix.forEach((row, y) => row.forEach((v, x) => {
+          if (v) drawCell(ctx, current.x + x, current.y + y, size, COLORS[v]);
+        }));
+      }
+
+      nctx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+      if (nextPiece) {
+        nextPiece.matrix.forEach((row, y) => row.forEach((v, x) => {
+          if (v) drawCell(nctx, x + 0.5, y + 0.5, 12, COLORS[v]);
+        }));
+      }
+    }
+
+    function showOverlay(text, btnLabel) {
+      document.getElementById('overlayText').textContent = text;
+      document.getElementById('btnPlay').textContent = btnLabel;
+      document.getElementById('overlay').classList.remove('hidden');
+    }
+
+    function hideOverlay() {
+      document.getElementById('overlay').classList.add('hidden');
+    }
+
+    function saveState() {
+      if (!current || gameOver) return;
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ grid, current, nextPiece, score, lines, level }));
+    }
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+        if (!raw) return false;
+        grid = raw.grid;
+        current = raw.current;
+        nextPiece = raw.nextPiece;
+        score = raw.score;
+        lines = raw.lines;
+        level = raw.level;
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function saveScore() {
+      if (score <= 0) return;
+      const list = JSON.parse(localStorage.getItem(SCORES_KEY) || '[]');
+      list.push({ name: player, score, date: new Date().toLocaleDateString('pl-PL') });
+      list.sort((a, b) => b.score - a.score);
+      localStorage.setItem(SCORES_KEY, JSON.stringify(list.slice(0, 15)));
+    }
+
+    function startNew() {
+      grid = makeGrid();
+      current = randomPiece();
+      nextPiece = randomPiece();
+      score = 0; lines = 0; level = 1;
+      gameOver = false;
+      running = true;
+      hideOverlay();
+      updateHud();
+      draw();
+    }
+
+    function loop(time = 0) {
+      const dt = time - lastTime;
+      lastTime = time;
+      if (running) {
+        dropCounter += dt;
+        const speed = Math.max(120, 800 - (level - 1) * 60);
+        if (dropCounter > speed) dropStep();
+      }
+      requestAnimationFrame(loop);
+    }
+
+    document.querySelectorAll('.ctrl').forEach(btn => {
+      btn.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        const act = btn.dataset.act;
+        if (act === 'left') move(-1);
+        if (act === 'right') move(1);
+        if (act === 'rotate') turn();
+        if (act === 'down') dropStep();
+        if (act === 'drop') hardDrop();
+      });
+    });
+
+    document.getElementById('btnPlay').onclick = () => {
+      if (!current || gameOver) startNew();
+      else { running = true; hideOverlay(); updateHud(); }
+    };
+
+    document.getElementById('btnPause').onclick = () => {
+      if (gameOver) return startNew();
+      if (!current) return startNew();
+      running = !running;
+      if (!running) showOverlay('Pauza', 'Wznów');
+      else hideOverlay();
+      updateHud();
+    };
+
+    document.getElementById('btnReset').onclick = startNew;
+
+    document.getElementById('btnPlayer').onclick = () => {
+      document.getElementById('playerInput').value = player;
+      document.getElementById('modalPlayer').classList.add('open');
+    };
+    document.querySelectorAll('.chip').forEach(c => {
+      c.onclick = () => { document.getElementById('playerInput').value = c.dataset.name; };
+    });
+    document.getElementById('closePlayer').onclick = () => document.getElementById('modalPlayer').classList.remove('open');
+    document.getElementById('savePlayer').onclick = () => {
+      player = (document.getElementById('playerInput').value || 'Gość').trim();
+      localStorage.setItem(PLAYER_KEY, player);
+      document.getElementById('modalPlayer').classList.remove('open');
+      updateHud();
+    };
+
+    document.getElementById('btnScores').onclick = () => {
+      const list = JSON.parse(localStorage.getItem(SCORES_KEY) || '[]');
+      const ol = document.getElementById('scoresList');
+      ol.innerHTML = list.length
+        ? list.map(x => `<li><strong>${x.name}</strong> — ${x.score} pkt</li>`).join('')
+        : '<li>Brak wyników</li>';
+      document.getElementById('modalScores').classList.add('open');
+    };
+    document.getElementById('closeScores').onclick = () => document.getElementById('modalScores').classList.remove('open');
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && running) {
+        running = false;
+        saveState();
+        showOverlay('Pauza', 'Wznów');
+        updateHud();
+      }
+    });
+
+    window.addEventListener('resize', resize);
+    if (loadState()) {
+      showOverlay(`Zapisano • ${score} pkt`, 'Wznów');
+    } else {
+      nextPiece = randomPiece();
+    }
+    updateHud();
+    resize();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
