@@ -244,6 +244,7 @@
         <button class="btn" id="btnScores">TOP 15</button>
       </div>
       <div class="topbar-group">
+        <button class="btn" id="btnSound" aria-label="Dźwięk">🔊</button>
         <button class="btn btn-primary" id="btnPause">Start</button>
         <button class="btn" id="btnReset">↻</button>
       </div>
@@ -333,6 +334,7 @@
     const SAVE_KEY = 'tetris_save_v1';
     const SCORES_KEY = 'tetris_scores_v1';
     const PLAYER_KEY = 'tetris_player_v1';
+    const SOUND_KEY = 'tetris_sound_v1';
 
     const boardCanvas = document.getElementById('board');
     const ctx = boardCanvas.getContext('2d');
@@ -340,11 +342,39 @@
     const nctx = nextCanvas.getContext('2d');
 
     let player = localStorage.getItem(PLAYER_KEY) || 'Gość';
+    let soundEnabled = localStorage.getItem(SOUND_KEY) !== '0';
+    let audioCtx = null;
+
     let grid = makeGrid();
     let current = null, nextPiece = null;
     let score = 0, lines = 0, level = 1;
     let running = false, gameOver = false;
     let dropCounter = 0, lastTime = 0;
+
+    function playTone(freq, duration, type = 'sine', volume = 0.08) {
+      if (!soundEnabled) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch {}
+    }
+
+    function playClearSound(cleared) {
+      const notes = cleared >= 4 ? [523, 659, 784, 1046] : [440, 587, 740];
+      notes.forEach((f, idx) => setTimeout(() => playTone(f, 0.12, 'triangle', 0.09), idx * 55));
+    }
 
     function makeGrid() {
       return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
@@ -376,6 +406,13 @@
       return false;
     }
 
+    function getGhostY() {
+      if (!current) return 0;
+      let gy = current.y;
+      while (!collide(grid, { ...current, y: gy + 1 })) gy++;
+      return gy;
+    }
+
     function merge() {
       current.matrix.forEach((row, y) => row.forEach((v, x) => {
         if (v && current.y + y >= 0) grid[current.y + y][current.x + x] = v;
@@ -396,6 +433,7 @@
         lines += cleared;
         score += [0, 100, 300, 500, 800][cleared] * level;
         level = Math.floor(lines / 10) + 1;
+        playClearSound(cleared);
       }
     }
 
@@ -407,6 +445,7 @@
       if (!running) return;
       current.x += dx;
       if (collide(grid, current)) current.x -= dx;
+      else playTone(210, 0.04, 'square', 0.03);
       saveState();
       draw();
     }
@@ -416,22 +455,25 @@
       const prev = current.matrix;
       current.matrix = rotate(prev);
       if (collide(grid, current)) current.matrix = prev;
+      else playTone(320, 0.05, 'triangle', 0.05);
       saveState();
       draw();
     }
 
-    function dropStep() {
+    function dropStep(silent = false) {
       if (!running) return;
       current.y++;
       if (collide(grid, current)) {
         current.y--;
         merge();
         sweep();
+        if (!silent) playTone(140, 0.06, 'sine', 0.06);
         current = nextPiece;
         nextPiece = randomPiece();
         if (collide(grid, current)) {
           running = false;
           gameOver = true;
+          playTone(130, 0.35, 'sawtooth', 0.08);
           saveScore();
           localStorage.removeItem(SAVE_KEY);
           showOverlay(`Koniec gry • ${score} pkt`, 'Zagraj ponownie');
@@ -449,7 +491,8 @@
         current.y++;
         score += 2;
       }
-      dropStep();
+      playTone(180, 0.08, 'triangle', 0.07);
+      dropStep(true);
     }
 
     function updateHud() {
@@ -458,11 +501,15 @@
       document.getElementById('lines').textContent = lines;
       document.getElementById('btnPlayer').textContent = player;
       document.getElementById('btnPause').textContent = running ? 'Pauza' : 'Start';
+      document.getElementById('btnSound').textContent = soundEnabled ? '🔊' : '🔇';
     }
 
-    function drawCell(c, x, y, size, color) {
+    function drawCell(c, x, y, size, color, alpha = 1) {
+      c.save();
+      c.globalAlpha = alpha;
       c.fillStyle = color;
       c.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+      c.restore();
     }
 
     function draw() {
@@ -475,6 +522,10 @@
       }));
 
       if (current) {
+        const ghostY = getGhostY();
+        current.matrix.forEach((row, y) => row.forEach((v, x) => {
+          if (v) drawCell(ctx, current.x + x, ghostY + y, size, COLORS[v], 0.22);
+        }));
         current.matrix.forEach((row, y) => row.forEach((v, x) => {
           if (v) drawCell(ctx, current.x + x, current.y + y, size, COLORS[v]);
         }));
@@ -545,7 +596,7 @@
       if (running) {
         dropCounter += dt;
         const speed = Math.max(120, 800 - (level - 1) * 60);
-        if (dropCounter > speed) dropStep();
+        if (dropCounter > speed) dropStep(true);
       }
       requestAnimationFrame(loop);
     }
@@ -557,10 +608,17 @@
         if (act === 'left') move(-1);
         if (act === 'right') move(1);
         if (act === 'rotate') turn();
-        if (act === 'down') dropStep();
+        if (act === 'down') dropStep(true);
         if (act === 'drop') hardDrop();
       });
     });
+
+    document.getElementById('btnSound').onclick = () => {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem(SOUND_KEY, soundEnabled ? '1' : '0');
+      updateHud();
+      if (soundEnabled) playTone(520, 0.08, 'triangle', 0.07);
+    };
 
     document.getElementById('btnPlay').onclick = () => {
       if (!current || gameOver) startNew();
