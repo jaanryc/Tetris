@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Klocki i Żabka</title>
+  <title>Klocki, Żabka i Arkanoid</title>
   <style>
-    :root { --bg:#0b0f17; --panel:#141b29; --text:#f3f4f6; --muted:#9ca3af; --accent:#38bdf8; --frog:#4ade80; --danger:#ef4444; --safe-b:env(safe-area-inset-bottom,0px); }
+    :root { --bg:#0b0f17; --panel:#141b29; --text:#f3f4f6; --muted:#9ca3af; --accent:#38bdf8; --frog:#4ade80; --ark:#f59e0b; --danger:#ef4444; --safe-b:env(safe-area-inset-bottom,0px); }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
     html,body { margin:0; padding:0; width:100%; height:100dvh; overflow:hidden; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
     .app { display:flex; flex-direction:column; height:100dvh; padding:8px 10px calc(10px + var(--safe-b)); gap:8px; max-width:520px; margin:0 auto; }
@@ -15,6 +15,7 @@
     button { border:0; border-radius:10px; background:#233047; color:var(--text); padding:7px 10px; font-weight:600; font-size:12px; cursor:pointer; }
     button.primary { background:var(--accent); color:#06121a; }
     button.frog { background:var(--frog); color:#061a0e; }
+    button.ark { background:var(--ark); color:#1a1103; }
     button.danger { background:var(--danger); color:#fff; }
     .tetris-hud { display:flex; gap:8px; align-items:center; justify-content:space-between; }
     .tetris-hud.hidden { display:none; }
@@ -23,21 +24,25 @@
     .board-wrap { flex:1; min-height:0; display:flex; justify-content:center; align-items:center; position:relative; }
     canvas#board { height:100%; max-height:100%; aspect-ratio:1/2; background:#06090f; border:2px solid #26344d; border-radius:10px; touch-action:none; }
     canvas#board.frog-mode { aspect-ratio:3/4; max-width:100%; height:auto; max-height:100%; }
+    canvas#board.ark-mode { aspect-ratio:3/4; max-width:100%; height:auto; max-height:100%; }
     .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:rgba(6,9,15,.84); border-radius:10px; text-align:center; padding:16px; }
     .overlay.hidden { display:none; }
     .menu-choices { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; width:100%; }
-    .menu-choices button { padding:14px 18px; font-size:15px; min-width:130px; }
+    .menu-choices button { padding:14px 16px; font-size:14px; min-width:110px; }
     .controls { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
     .controls.hidden { display:none; }
     .controls button { padding:13px 4px; font-size:15px; border-radius:12px; background:#1c2638; }
+    .ark-controls { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+    .ark-controls.hidden { display:none; }
+    .ark-controls button { padding:14px 8px; font-size:16px; border-radius:12px; background:#1c2638; }
     .dpad { display:grid; grid-template-columns:repeat(3,64px); grid-template-rows:repeat(2,54px); gap:6px; justify-content:center; align-items:center; }
     .dpad.hidden { display:none; }
     .dpad button { width:64px; height:54px; font-size:18px; border-radius:12px; background:#1c2638; padding:0; }
     .dpad .empty { visibility:hidden; pointer-events:none; }
     .modal { position:fixed; inset:0; background:rgba(0,0,0,.75); display:none; align-items:center; justify-content:center; padding:16px; z-index:20; }
     .modal.open { display:flex; }
-    .card { width:100%; max-width:380px; background:var(--panel); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px; max-height:82dvh; overflow:auto; }
-    .tabs { display:flex; gap:6px; }
+    .card { width:100%; max-width:390px; background:var(--panel); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px; max-height:82dvh; overflow:auto; }
+    .tabs { display:flex; gap:6px; flex-wrap:wrap; }
     .tabs button.active { background:var(--accent); color:#06121a; }
     .chips { display:flex; flex-wrap:wrap; gap:6px; }
     .chip { background:#233047; padding:7px 10px; border-radius:999px; font-size:13px; }
@@ -49,7 +54,7 @@
 <body>
 <div class="app">
   <div class="top">
-    <div><b id="lblGame">Menu</b> · <b id="lblPlayer">Janusz</b> · Pkt: <b id="lblScore">0</b><span id="lvlWrap"> · Poz: <b id="lblLevel">1</b></span></div>
+    <div><b id="lblGame">Menu</b> · <b id="lblPlayer">Janusz</b> · Pkt: <b id="lblScore">0</b><span id="lvlWrap"> · Poz: <b id="lblLevel">1</b></span><span id="livesWrap" style="display:none;"> · Życia: <b id="lblLives">3</b></span></div>
     <div class="btns">
       <button id="btnMenu">Wybór gry</button>
       <button class="primary" id="btnStart">Start</button>
@@ -74,10 +79,11 @@
     <canvas id="board" width="300" height="600"></canvas>
     <div class="overlay" id="overlay">
       <strong id="overlayTitle" style="font-size:20px;">Wybierz grę</strong>
-      <div id="overlaySub" style="font-size:13px;color:#cbd5e1;">Klocki albo Żabka — osobne rankingi TOP 15.</div>
+      <div id="overlaySub" style="font-size:13px;color:#cbd5e1;">Klocki, Żabka albo Arkanoid — osobne rankingi TOP 15.</div>
       <div class="menu-choices" id="menuChoices">
         <button class="primary" id="pickTetris">Klocki</button>
         <button class="frog" id="pickFrog">Żabka</button>
+        <button class="ark" id="pickArk">Arkanoid</button>
       </div>
       <button class="primary hidden" id="btnOverlayStart" style="padding:10px 18px;font-size:14px;">Start</button>
     </div>
@@ -97,6 +103,10 @@
     <button id="fLeft">A ◀</button>
     <button id="fDown">S ▼</button>
     <button id="fRight">D ▶</button>
+  </div>
+  <div class="ark-controls hidden" id="arkControls">
+    <button id="aLeft">◀ Lewo</button>
+    <button id="aRight">Prawo ▶</button>
   </div>
 </div>
 
@@ -124,6 +134,7 @@
     <div class="tabs">
       <button id="tabTetris" class="active">TetrisScores</button>
       <button id="tabFrog">FroggerScores</button>
+      <button id="tabArk">ArkanoidScores</button>
       <button id="btnRefreshScores">Odśwież</button>
     </div>
     <ol id="scoresList"></ol>
@@ -137,7 +148,8 @@ const PLAYER_KEY = 'rodzina_player_v1';
 
 const SCORE_BOARDS = {
   tetris: { key:'tetris_scores_v1', path:'TetrisScores', label:'TetrisScores' },
-  frog:   { key:'frogger_scores_v1', path:'FroggerScores', label:'FroggerScores' }
+  frog:   { key:'frogger_scores_v1', path:'FroggerScores', label:'FroggerScores' },
+  ark:    { key:'arkanoid_scores_v1', path:'ArkanoidScores', label:'ArkanoidScores' }
 };
 
 const canvas = document.getElementById('board');
@@ -155,12 +167,14 @@ const btnOverlayStart = document.getElementById('btnOverlayStart');
 const tetrisHud = document.getElementById('tetrisHud');
 const tetrisControls = document.getElementById('tetrisControls');
 const frogControls = document.getElementById('frogControls');
+const arkControls = document.getElementById('arkControls');
 const lvlWrap = document.getElementById('lvlWrap');
+const livesWrap = document.getElementById('livesWrap');
 
 let gameMode = null;
 let scoresTab = 'tetris';
 let player = localStorage.getItem(PLAYER_KEY) || 'Janusz';
-let score = 0, level = 1, linesCleared = 0;
+let score = 0, level = 1, linesCleared = 0, lives = 3;
 let paused = false, gameOver = false, started = false, scoreSaved = false, sound = true;
 let audioCtx = null, lastTime = 0;
 
@@ -225,9 +239,7 @@ function tPieceFromId(id) {
   const shape = SHAPES[id].map(r => [...r]);
   return { id, shape, x: Math.floor((COLS - shape[0].length)/2), y: 0 };
 }
-function tDropInterval() {
-  return Math.max(90, 650 - (level - 1) * 55);
-}
+function tDropInterval() { return Math.max(90, 650 - (level - 1) * 55); }
 function tCollide(p, dx=0, dy=0, sh=p.shape) {
   for (let y=0; y<sh.length; y++) for (let x=0; x<sh[y].length; x++) {
     if (!sh[y][x]) continue;
@@ -242,20 +254,13 @@ function tSpawnNext() {
   cur = tPieceFromId(nextId ?? Math.floor(Math.random() * SHAPES.length));
   nextId = Math.floor(Math.random() * SHAPES.length);
   holdUsed = false;
-  if (tCollide(cur)) { finishRound('Koniec gry', 180); }
+  if (tCollide(cur)) finishRound('Koniec gry', 180);
 }
 function tHoldPiece() {
   if (!started || paused || gameOver || holdUsed || !cur) return;
   const currentId = cur.id;
-  if (holdId === null) {
-    holdId = currentId;
-    cur = tPieceFromId(nextId);
-    nextId = Math.floor(Math.random() * SHAPES.length);
-  } else {
-    const swap = holdId;
-    holdId = currentId;
-    cur = tPieceFromId(swap);
-  }
+  if (holdId === null) { holdId = currentId; cur = tPieceFromId(nextId); nextId = Math.floor(Math.random() * SHAPES.length); }
+  else { const swap = holdId; holdId = currentId; cur = tPieceFromId(swap); }
   holdUsed = true;
   tone(460,0.06,'triangle',0.04,620);
   tDraw();
@@ -276,24 +281,18 @@ function tMerge() {
 }
 function tResetBoard() {
   grid = Array.from({length:ROWS}, () => Array(COLS).fill(0));
-  level = 1; linesCleared = 0; dropAcc = 0;
-  holdId = null; holdUsed = false;
+  level = 1; linesCleared = 0; dropAcc = 0; holdId = null; holdUsed = false;
   nextId = Math.floor(Math.random() * SHAPES.length);
   cur = tPieceFromId(Math.floor(Math.random() * SHAPES.length));
 }
 function drawMini(targetCtx, targetCanvas, id) {
   targetCtx.clearRect(0,0,targetCanvas.width,targetCanvas.height);
   if (id === null || id === undefined) return;
-  const sh = SHAPES[id];
-  const cell = 14;
-  const w = sh[0].length * cell;
-  const h = sh.length * cell;
-  const ox = Math.floor((targetCanvas.width - w) / 2);
-  const oy = Math.floor((targetCanvas.height - h) / 2);
+  const sh = SHAPES[id], cell = 14;
+  const ox = Math.floor((targetCanvas.width - sh[0].length * cell) / 2);
+  const oy = Math.floor((targetCanvas.height - sh.length * cell) / 2);
   targetCtx.fillStyle = COLORS[id];
-  sh.forEach((r,y) => r.forEach((v,x) => {
-    if (v) targetCtx.fillRect(ox + x*cell + 1, oy + y*cell + 1, cell - 2, cell - 2);
-  }));
+  sh.forEach((r,y) => r.forEach((v,x) => { if (v) targetCtx.fillRect(ox + x*cell + 1, oy + y*cell + 1, cell - 2, cell - 2); }));
 }
 function tDraw() {
   ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -336,15 +335,13 @@ function fInitLanes() {
 function fRespawnFrog() { frog = { x:Math.floor(F_COLS/2), y:12, maxY:12 }; frogTimer = 30; }
 function fResetBoard() { homes = Array(6).fill(false); fInitLanes(); fRespawnFrog(); }
 function fKill(reason, freq) { tone(freq,0.22,'sawtooth',0.06,90); finishRound(reason, freq); }
-
 function fStep(dx, dy) {
   if (!started || paused || gameOver) return;
-  const nx = Math.max(0, Math.min(F_COLS-1, frog.x + dx));
-  const ny = Math.max(1, Math.min(12, frog.y + dy));
-  frog.x = nx; frog.y = ny;
+  frog.x = Math.max(0, Math.min(F_COLS-1, frog.x + dx));
+  frog.y = Math.max(1, Math.min(12, frog.y + dy));
   tone(360,0.05,'sine',0.05,540);
-  if (ny < frog.maxY) { frog.maxY = ny; score += 10; }
-  if (ny === 1) {
+  if (frog.y < frog.maxY) { frog.maxY = frog.y; score += 10; }
+  if (frog.y === 1) {
     const slot = Math.min(5, Math.floor((frog.x / F_COLS) * 6));
     if (homes[slot]) { fKill('Gniazdo już zajęte!', 220); return; }
     homes[slot] = true;
@@ -354,7 +351,6 @@ function fStep(dx, dy) {
     fRespawnFrog();
   }
 }
-
 function fUpdate(dt) {
   const s = dt / 1000;
   frogTimer -= s;
@@ -370,8 +366,7 @@ function fUpdate(dt) {
   const lane = lanes.find(l => l.y === frog.y);
   if (!lane) return;
   if (lane.kind === 'car') {
-    const hit = lane.items.some(it => frog.x + 0.8 > it.x && frog.x + 0.2 < it.x + it.w);
-    if (hit) fKill('Wpadłeś pod auto!', 150);
+    if (lane.items.some(it => frog.x + 0.8 > it.x && frog.x + 0.2 < it.x + it.w)) fKill('Wpadłeś pod auto!', 150);
   } else if (lane.kind === 'log' || lane.kind === 'turtle') {
     const on = lane.items.find(it => frog.x + 0.5 >= it.x && frog.x + 0.5 <= it.x + it.w);
     if (!on) { fKill('Wpadłeś do wody!', 130); return; }
@@ -379,7 +374,6 @@ function fUpdate(dt) {
     if (frog.x < 0 || frog.x > F_COLS - 0.8) fKill('Zniosło cię z kłody!', 140);
   }
 }
-
 function fDraw() {
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.fillStyle = '#0f172a'; ctx.fillRect(0,0,canvas.width,F_SIZE);
@@ -388,46 +382,133 @@ function fDraw() {
   ctx.fillStyle = '#1e293b'; ctx.fillRect(0,F_SIZE*6,canvas.width,F_SIZE);
   ctx.fillStyle = '#111827'; ctx.fillRect(0,F_SIZE*7,canvas.width,F_SIZE*5);
   ctx.fillStyle = '#14532d'; ctx.fillRect(0,F_SIZE*12,canvas.width,F_SIZE);
-
   for (let i=0; i<6; i++) {
     const hx = (i * canvas.width) / 6 + 6;
     ctx.fillStyle = homes[i] ? '#4ade80' : '#06090f';
     ctx.fillRect(hx, F_SIZE+6, canvas.width/6 - 12, F_SIZE-12);
   }
-  for (const lane of lanes) {
-    for (const it of lane.items) {
-      ctx.fillStyle = lane.kind === 'log' ? '#92400e' : lane.kind === 'turtle' ? '#22c55e' : '#ef4444';
-      ctx.fillRect(it.x*F_SIZE+2, lane.y*F_SIZE+5, it.w*F_SIZE-4, F_SIZE-10);
-    }
+  for (const lane of lanes) for (const it of lane.items) {
+    ctx.fillStyle = lane.kind === 'log' ? '#92400e' : lane.kind === 'turtle' ? '#22c55e' : '#ef4444';
+    ctx.fillRect(it.x*F_SIZE+2, lane.y*F_SIZE+5, it.w*F_SIZE-4, F_SIZE-10);
   }
   ctx.fillStyle = '#a3e635';
   ctx.beginPath();
   ctx.arc(frog.x*F_SIZE + F_SIZE/2, frog.y*F_SIZE + F_SIZE/2, F_SIZE*0.38, 0, Math.PI*2);
   ctx.fill();
-
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 14px system-ui,sans-serif';
   ctx.fillText(`Czas: ${Math.max(0, Math.ceil(frogTimer))}s`, 10, 23);
 }
 
+// --- ARKANOID ---
+const A_W = 450, A_H = 600;
+let paddle = { x:180, y:555, w:90, h:14, dir:0 };
+let ball = { x:225, y:535, r:8, vx:240, vy:-300 };
+let bricks = [];
+const BRICK_COLORS = ['#ef4444','#f97316','#eab308','#22c55e','#38bdf8','#a855f7'];
+
+function aBuildBricks(lvl) {
+  bricks = [];
+  const rows = Math.min(8, 4 + lvl), cols = 7, pad = 6, top = 46;
+  const bw = (A_W - pad * (cols + 1)) / cols, bh = 22;
+  for (let r=0; r<rows; r++) for (let c=0; c<cols; c++) {
+    const hp = (lvl >= 2 && r === 0) ? 2 : 1;
+    bricks.push({ x: pad + c*(bw+pad), y: top + r*(bh+pad), w:bw, h:bh, hp, color: BRICK_COLORS[r % BRICK_COLORS.length] });
+  }
+}
+function aResetBall(speedBoost=0) {
+  paddle.x = (A_W - paddle.w) / 2;
+  const base = 310 + (level - 1) * 35 + speedBoost;
+  const angle = (-Math.PI / 2) + (Math.random() * 0.5 - 0.25);
+  ball = { x: A_W/2, y: paddle.y - 12, r:8, vx: Math.cos(angle)*base, vy: Math.sin(angle)*base };
+}
+function aResetBoard() { level = 1; lives = 3; aBuildBricks(1); aResetBall(0); }
+
+function aUpdate(dt) {
+  const s = dt / 1000;
+  paddle.x = Math.max(0, Math.min(A_W - paddle.w, paddle.x + paddle.dir * 420 * s));
+  ball.x += ball.vx * s;
+  ball.y += ball.vy * s;
+
+  if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); tone(300,0.03,'square',0.03); }
+  if (ball.x + ball.r > A_W) { ball.x = A_W - ball.r; ball.vx = -Math.abs(ball.vx); tone(300,0.03,'square',0.03); }
+  if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); tone(320,0.03,'square',0.03); }
+
+  if (ball.vy > 0 && ball.y + ball.r >= paddle.y && ball.y - ball.r <= paddle.y + paddle.h && ball.x >= paddle.x && ball.x <= paddle.x + paddle.w) {
+    const rel = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+    const speed = Math.hypot(ball.vx, ball.vy) * 1.02;
+    const ang = rel * (Math.PI / 3);
+    ball.vx = Math.sin(ang) * speed;
+    ball.vy = -Math.cos(ang) * speed;
+    ball.y = paddle.y - ball.r;
+    tone(520,0.05,'triangle',0.05,680);
+  }
+
+  for (const b of bricks) {
+    if (b.hp <= 0) continue;
+    if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w && ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h) {
+      b.hp--;
+      ball.vy = -ball.vy;
+      score += (b.hp === 0 ? 50 : 20) * level;
+      tone(b.hp === 0 ? 740 : 440, 0.06, 'square', 0.04);
+      break;
+    }
+  }
+
+  if (bricks.every(b => b.hp <= 0)) {
+    level++;
+    score += 250;
+    tone(620,0.14,'triangle',0.06,960);
+    aBuildBricks(level);
+    aResetBall(25);
+  }
+
+  if (ball.y - ball.r > A_H) {
+    lives--;
+    tone(190,0.2,'sawtooth',0.06,95);
+    if (lives <= 0) finishRound('Koniec gry', 170);
+    else aResetBall(0);
+  }
+}
+
+function aDraw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#06090f'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  for (const b of bricks) {
+    if (b.hp <= 0) continue;
+    ctx.fillStyle = b.color;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    if (b.hp > 1) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(b.x+2, b.y+2, b.w-4, b.h-4); }
+  }
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2); ctx.fill();
+}
+
 // --- WSPÓLNE STEROWANIE ---
 function syncUI() {
-  document.getElementById('lblGame').textContent = gameMode === 'frog' ? 'Żabka' : gameMode === 'tetris' ? 'Klocki' : 'Menu';
+  document.getElementById('lblGame').textContent = gameMode === 'frog' ? 'Żabka' : gameMode === 'ark' ? 'Arkanoid' : gameMode === 'tetris' ? 'Klocki' : 'Menu';
   document.getElementById('lblPlayer').textContent = player;
   document.getElementById('lblScore').textContent = score;
   document.getElementById('lblLevel').textContent = level;
-  lvlWrap.style.display = gameMode === 'tetris' ? 'inline' : 'none';
+  document.getElementById('lblLives').textContent = lives;
+  lvlWrap.style.display = (gameMode === 'tetris' || gameMode === 'ark') ? 'inline' : 'none';
+  livesWrap.style.display = gameMode === 'ark' ? 'inline' : 'none';
+
   canvas.classList.toggle('frog-mode', gameMode === 'frog');
+  canvas.classList.toggle('ark-mode', gameMode === 'ark');
   tetrisHud.classList.toggle('hidden', gameMode !== 'tetris');
   tetrisControls.classList.toggle('hidden', gameMode !== 'tetris');
   frogControls.classList.toggle('hidden', gameMode !== 'frog');
+  arkControls.classList.toggle('hidden', gameMode !== 'ark');
 
   if (!gameMode) {
     overlay.classList.remove('hidden');
     menuChoices.classList.remove('hidden');
     btnOverlayStart.classList.add('hidden');
     overlayTitle.textContent = 'Wybierz grę';
-    overlaySub.textContent = 'Klocki albo Żabka — osobne rankingi TOP 15.';
+    overlaySub.textContent = 'Klocki, Żabka albo Arkanoid — osobne rankingi TOP 15.';
     return;
   }
   menuChoices.classList.add('hidden');
@@ -452,21 +533,24 @@ function syncUI() {
 function selectGame(mode) {
   gameMode = mode;
   scoresTab = mode;
-  started = false; paused = false; gameOver = false; score = 0; level = 1; scoreSaved = false;
+  started = false; paused = false; gameOver = false; score = 0; level = 1; lives = 3; scoreSaved = false;
   delete overlayTitle.dataset.custom;
   document.getElementById('btnPause').textContent = 'Pauza';
   if (mode === 'tetris') { canvas.width = 300; canvas.height = 600; tResetBoard(); }
-  else { canvas.width = 432; canvas.height = 468; fResetBoard(); }
+  else if (mode === 'frog') { canvas.width = 432; canvas.height = 468; fResetBoard(); }
+  else { canvas.width = A_W; canvas.height = A_H; aResetBoard(); }
   syncUI();
   draw();
 }
 
 function startRound() {
   if (!gameMode) return;
-  score = 0; level = 1; paused = false; gameOver = false; started = true; scoreSaved = false;
+  score = 0; level = 1; lives = 3; paused = false; gameOver = false; started = true; scoreSaved = false;
   delete overlayTitle.dataset.custom;
   document.getElementById('btnPause').textContent = 'Pauza';
-  if (gameMode === 'tetris') tResetBoard(); else fResetBoard();
+  if (gameMode === 'tetris') tResetBoard();
+  else if (gameMode === 'frog') fResetBoard();
+  else aResetBoard();
   tone(520,0.08,'triangle',0.06,720);
   syncUI();
   draw();
@@ -474,7 +558,7 @@ function startRound() {
 
 async function finishRound(title='Koniec gry', freq=180) {
   if (!gameMode || (!started && !gameOver)) return;
-  started = false; paused = false; gameOver = true;
+  started = false; paused = false; gameOver = true; paddle.dir = 0;
   document.getElementById('btnPause').textContent = 'Pauza';
   await saveScore();
   tone(freq,0.2,'sawtooth',0.05);
@@ -486,12 +570,14 @@ async function finishRound(title='Koniec gry', freq=180) {
 
 function draw() {
   if (gameMode === 'frog') fDraw();
+  else if (gameMode === 'ark') aDraw();
   else if (gameMode === 'tetris') tDraw();
   else ctx.clearRect(0,0,canvas.width,canvas.height);
 }
 
 document.getElementById('pickTetris').onclick = () => selectGame('tetris');
 document.getElementById('pickFrog').onclick = () => selectGame('frog');
+document.getElementById('pickArk').onclick = () => selectGame('ark');
 document.getElementById('btnMenu').onclick = () => { if (started && score > 0) saveScore(); gameMode = null; started = false; gameOver = false; syncUI(); draw(); };
 document.getElementById('btnStart').onclick = startRound;
 btnOverlayStart.onclick = startRound;
@@ -515,6 +601,21 @@ document.getElementById('fDown').onclick = () => { fStep(0,1); draw(); };
 document.getElementById('fLeft').onclick = () => { fStep(-1,0); draw(); };
 document.getElementById('fRight').onclick = () => { fStep(1,0); draw(); };
 
+const aLeft = document.getElementById('aLeft'), aRight = document.getElementById('aRight');
+const bindHold = (el, dir) => {
+  el.onpointerdown = () => { paddle.dir = dir; };
+  el.onpointerup = el.onpointerleave = el.onpointercancel = () => { if (paddle.dir === dir) paddle.dir = 0; };
+};
+bindHold(aLeft, -1); bindHold(aRight, 1);
+
+function movePaddleToPointer(clientX) {
+  if (gameMode !== 'ark' || !started || paused || gameOver) return;
+  const rect = canvas.getBoundingClientRect();
+  const relX = ((clientX - rect.left) / rect.width) * A_W;
+  paddle.x = Math.max(0, Math.min(A_W - paddle.w, relX - paddle.w / 2));
+}
+canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons > 0 || e.pressure > 0) movePaddleToPointer(e.clientX); });
+
 document.addEventListener('keydown', (e) => {
   if (!started || paused || gameOver) return;
   const k = e.key.toLowerCase();
@@ -532,7 +633,14 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowUp' || k === 'w') fStep(0,-1);
     if (e.key === 'ArrowDown' || k === 's') fStep(0,1);
     draw();
+  } else if (gameMode === 'ark') {
+    if (e.key === 'ArrowLeft' || k === 'a') paddle.dir = -1;
+    if (e.key === 'ArrowRight' || k === 'd') paddle.dir = 1;
   }
+});
+document.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  if (gameMode === 'ark' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || k === 'a' || k === 'd')) paddle.dir = 0;
 });
 
 let touchStart = null;
@@ -564,6 +672,7 @@ document.getElementById('savePlayer').onclick = () => {
 const modalScores = document.getElementById('modalScores');
 const tabTetris = document.getElementById('tabTetris');
 const tabFrog = document.getElementById('tabFrog');
+const tabArk = document.getElementById('tabArk');
 
 function renderScores(items) {
   const ol = document.getElementById('scoresList');
@@ -577,6 +686,7 @@ async function loadScoresForTab(tab) {
   const board = SCORE_BOARDS[tab];
   tabTetris.classList.toggle('active', tab === 'tetris');
   tabFrog.classList.toggle('active', tab === 'frog');
+  tabArk.classList.toggle('active', tab === 'ark');
   document.getElementById('scoresTitle').textContent = `Ranking TOP 15 — ${board.label}`;
   document.getElementById('scoresList').innerHTML = '<li>Ładowanie z bazy...</li>';
   try {
@@ -592,6 +702,7 @@ async function loadScoresForTab(tab) {
 document.getElementById('closeScores').onclick = () => modalScores.classList.remove('open');
 tabTetris.onclick = () => loadScoresForTab('tetris');
 tabFrog.onclick = () => loadScoresForTab('frog');
+tabArk.onclick = () => loadScoresForTab('ark');
 document.getElementById('btnRefreshScores').onclick = () => loadScoresForTab(scoresTab);
 document.getElementById('btnScores').onclick = () => {
   modalScores.classList.add('open');
@@ -606,10 +717,13 @@ function loop(t=0) {
       if (dropAcc >= tDropInterval()) { dropAcc = 0; if (!tCollide(cur,0,1)) cur.y++; else tMerge(); }
     } else if (gameMode === 'frog') {
       fUpdate(dt);
+    } else if (gameMode === 'ark') {
+      aUpdate(dt);
     }
   }
   document.getElementById('lblScore').textContent = score;
   document.getElementById('lblLevel').textContent = level;
+  document.getElementById('lblLives').textContent = lives;
   draw();
   requestAnimationFrame(loop);
 }
