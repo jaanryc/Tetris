@@ -16,16 +16,20 @@
     button.primary { background:var(--accent); color:#06121a; }
     button.frog { background:var(--frog); color:#061a0e; }
     button.danger { background:var(--danger); color:#fff; }
+    .tetris-hud { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+    .tetris-hud.hidden { display:none; }
+    .mini-box { flex:1; background:var(--panel); border-radius:12px; padding:6px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; }
+    .mini-box canvas { background:#06090f; border:1px solid #26344d; border-radius:6px; }
     .board-wrap { flex:1; min-height:0; display:flex; justify-content:center; align-items:center; position:relative; }
     canvas#board { height:100%; max-height:100%; aspect-ratio:1/2; background:#06090f; border:2px solid #26344d; border-radius:10px; touch-action:none; }
     canvas#board.frog-mode { aspect-ratio:3/4; max-width:100%; height:auto; max-height:100%; }
-    .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:rgba(6,9,15,.82); border-radius:10px; text-align:center; padding:16px; }
+    .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:rgba(6,9,15,.84); border-radius:10px; text-align:center; padding:16px; }
     .overlay.hidden { display:none; }
     .menu-choices { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; width:100%; }
     .menu-choices button { padding:14px 18px; font-size:15px; min-width:130px; }
-    .controls { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+    .controls { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
     .controls.hidden { display:none; }
-    .controls button { padding:14px 4px; font-size:16px; border-radius:12px; background:#1c2638; }
+    .controls button { padding:13px 4px; font-size:15px; border-radius:12px; background:#1c2638; }
     .dpad { display:grid; grid-template-columns:repeat(3,64px); grid-template-rows:repeat(2,54px); gap:6px; justify-content:center; align-items:center; }
     .dpad.hidden { display:none; }
     .dpad button { width:64px; height:54px; font-size:18px; border-radius:12px; background:#1c2638; padding:0; }
@@ -45,7 +49,7 @@
 <body>
 <div class="app">
   <div class="top">
-    <div><b id="lblGame">Menu</b> · <b id="lblPlayer">Janusz</b> · Pkt: <b id="lblScore">0</b></div>
+    <div><b id="lblGame">Menu</b> · <b id="lblPlayer">Janusz</b> · Pkt: <b id="lblScore">0</b><span id="lvlWrap"> · Poz: <b id="lblLevel">1</b></span></div>
     <div class="btns">
       <button id="btnMenu">Wybór gry</button>
       <button class="primary" id="btnStart">Start</button>
@@ -54,6 +58,16 @@
       <button id="btnScores">TOP 15</button>
       <button id="btnSound">🔊</button>
       <button id="btnPause">Pauza</button>
+    </div>
+  </div>
+  <div class="tetris-hud hidden" id="tetrisHud">
+    <div class="mini-box">
+      <span>Wymiana (Hold)</span>
+      <canvas id="holdCanvas" width="76" height="48"></canvas>
+    </div>
+    <div class="mini-box">
+      <span>Następny (Next)</span>
+      <canvas id="nextCanvas" width="76" height="48"></canvas>
     </div>
   </div>
   <div class="board-wrap">
@@ -69,6 +83,7 @@
     </div>
   </div>
   <div class="controls hidden" id="tetrisControls">
+    <button id="cHold">Wymiana</button>
     <button id="cLeft">◀</button>
     <button id="cRot">↻</button>
     <button id="cDown">▼</button>
@@ -127,18 +142,26 @@ const SCORE_BOARDS = {
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
+const holdCanvas = document.getElementById('holdCanvas');
+const holdCtx = holdCanvas.getContext('2d');
+const nextCanvas = document.getElementById('nextCanvas');
+const nextCtx = nextCanvas.getContext('2d');
+
 const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlayTitle');
 const overlaySub = document.getElementById('overlaySub');
 const menuChoices = document.getElementById('menuChoices');
 const btnOverlayStart = document.getElementById('btnOverlayStart');
+const tetrisHud = document.getElementById('tetrisHud');
 const tetrisControls = document.getElementById('tetrisControls');
 const frogControls = document.getElementById('frogControls');
+const lvlWrap = document.getElementById('lvlWrap');
 
 let gameMode = null;
 let scoresTab = 'tetris';
 let player = localStorage.getItem(PLAYER_KEY) || 'Janusz';
-let score = 0, paused = false, gameOver = false, started = false, scoreSaved = false, sound = true;
+let score = 0, level = 1, linesCleared = 0;
+let paused = false, gameOver = false, started = false, scoreSaved = false, sound = true;
 let audioCtx = null, lastTime = 0;
 
 function tone(freq, dur=0.06, type='square', vol=0.04, slideTo=null) {
@@ -163,8 +186,7 @@ async function pushScoreRemote(path, entry) {
 }
 
 async function fetchScoresRemote(path) {
-  const sep = Date.now();
-  const r = await fetch(`${DB_URL}/${path}.json?t=${sep}`, { cache:'no-store' });
+  const r = await fetch(`${DB_URL}/${path}.json?t=${Date.now()}`, { cache:'no-store' });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const data = await r.json();
   if (!data || typeof data !== 'object') return [];
@@ -197,12 +219,14 @@ const SHAPES = [
   [[1,0,0],[1,1,1]], [[0,0,1],[1,1,1]], [[1,1,0],[0,1,1]], [[0,1,1],[1,1,0]]
 ];
 const COLORS = ['#38bdf8','#facc15','#c084fc','#fb923c','#60a5fa','#4ade80','#f87171'];
-let grid = [], cur = null, dropAcc = 0;
+let grid = [], cur = null, nextId = null, holdId = null, holdUsed = false, dropAcc = 0;
 
-function tNewPiece() {
-  const id = Math.floor(Math.random() * SHAPES.length);
+function tPieceFromId(id) {
   const shape = SHAPES[id].map(r => [...r]);
   return { id, shape, x: Math.floor((COLS - shape[0].length)/2), y: 0 };
+}
+function tDropInterval() {
+  return Math.max(90, 650 - (level - 1) * 55);
 }
 function tCollide(p, dx=0, dy=0, sh=p.shape) {
   for (let y=0; y<sh.length; y++) for (let x=0; x<sh[y].length; x++) {
@@ -214,20 +238,62 @@ function tCollide(p, dx=0, dy=0, sh=p.shape) {
   return false;
 }
 function tRotate(sh) { return sh[0].map((_, i) => sh.map(r => r[i]).reverse()); }
+function tSpawnNext() {
+  cur = tPieceFromId(nextId ?? Math.floor(Math.random() * SHAPES.length));
+  nextId = Math.floor(Math.random() * SHAPES.length);
+  holdUsed = false;
+  if (tCollide(cur)) { finishRound('Koniec gry', 180); }
+}
+function tHoldPiece() {
+  if (!started || paused || gameOver || holdUsed || !cur) return;
+  const currentId = cur.id;
+  if (holdId === null) {
+    holdId = currentId;
+    cur = tPieceFromId(nextId);
+    nextId = Math.floor(Math.random() * SHAPES.length);
+  } else {
+    const swap = holdId;
+    holdId = currentId;
+    cur = tPieceFromId(swap);
+  }
+  holdUsed = true;
+  tone(460,0.06,'triangle',0.04,620);
+  tDraw();
+}
 function tMerge() {
   cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v && cur.y+y>=0) grid[cur.y+y][cur.x+x] = cur.id+1; }));
   let cleared = 0;
   for (let y=ROWS-1; y>=0; y--) {
     if (grid[y].every(v => v>0)) { grid.splice(y,1); grid.unshift(Array(COLS).fill(0)); cleared++; y++; }
   }
-  if (cleared) { score += [0,100,300,500,800][cleared] || cleared*200; tone(660,0.12,'triangle',0.06); }
-  cur = tNewPiece();
-  if (tCollide(cur)) { finishRound('Koniec gry', 180); }
+  if (cleared) {
+    linesCleared += cleared;
+    level = Math.floor(linesCleared / 10) + 1;
+    score += ([0,100,300,500,800][cleared] || cleared*200) * level;
+    tone(660,0.12,'triangle',0.06);
+  }
+  tSpawnNext();
 }
 function tResetBoard() {
   grid = Array.from({length:ROWS}, () => Array(COLS).fill(0));
-  cur = tNewPiece();
-  dropAcc = 0;
+  level = 1; linesCleared = 0; dropAcc = 0;
+  holdId = null; holdUsed = false;
+  nextId = Math.floor(Math.random() * SHAPES.length);
+  cur = tPieceFromId(Math.floor(Math.random() * SHAPES.length));
+}
+function drawMini(targetCtx, targetCanvas, id) {
+  targetCtx.clearRect(0,0,targetCanvas.width,targetCanvas.height);
+  if (id === null || id === undefined) return;
+  const sh = SHAPES[id];
+  const cell = 14;
+  const w = sh[0].length * cell;
+  const h = sh.length * cell;
+  const ox = Math.floor((targetCanvas.width - w) / 2);
+  const oy = Math.floor((targetCanvas.height - h) / 2);
+  targetCtx.fillStyle = COLORS[id];
+  sh.forEach((r,y) => r.forEach((v,x) => {
+    if (v) targetCtx.fillRect(ox + x*cell + 1, oy + y*cell + 1, cell - 2, cell - 2);
+  }));
 }
 function tDraw() {
   ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -243,10 +309,12 @@ function tDraw() {
     ctx.globalAlpha = 1;
     cur.shape.forEach((r,y) => r.forEach((v,x) => { if (v) { ctx.fillStyle = COLORS[cur.id]; ctx.fillRect((cur.x+x)*SIZE+1, (cur.y+y)*SIZE+1, SIZE-2, SIZE-2); } }));
   }
+  drawMini(holdCtx, holdCanvas, holdId);
+  drawMini(nextCtx, nextCanvas, nextId);
 }
 
 // --- FROGGER ---
-const F_COLS = 12, F_ROWS = 13, F_SIZE = 36;
+const F_COLS = 12, F_SIZE = 36;
 let frog = { x:6, y:12, maxY:12 }, homes = Array(6).fill(false), frogTimer = 30, lanes = [];
 
 function fInitLanes() {
@@ -272,7 +340,7 @@ function fKill(reason, freq) { tone(freq,0.22,'sawtooth',0.06,90); finishRound(r
 function fStep(dx, dy) {
   if (!started || paused || gameOver) return;
   const nx = Math.max(0, Math.min(F_COLS-1, frog.x + dx));
-  const ny = Math.max(1, Math.min(F_ROWS-1, frog.y + dy));
+  const ny = Math.max(1, Math.min(12, frog.y + dy));
   frog.x = nx; frog.y = ny;
   tone(360,0.05,'sine',0.05,540);
   if (ny < frog.maxY) { frog.maxY = ny; score += 10; }
@@ -347,7 +415,10 @@ function syncUI() {
   document.getElementById('lblGame').textContent = gameMode === 'frog' ? 'Żabka' : gameMode === 'tetris' ? 'Klocki' : 'Menu';
   document.getElementById('lblPlayer').textContent = player;
   document.getElementById('lblScore').textContent = score;
+  document.getElementById('lblLevel').textContent = level;
+  lvlWrap.style.display = gameMode === 'tetris' ? 'inline' : 'none';
   canvas.classList.toggle('frog-mode', gameMode === 'frog');
+  tetrisHud.classList.toggle('hidden', gameMode !== 'tetris');
   tetrisControls.classList.toggle('hidden', gameMode !== 'tetris');
   frogControls.classList.toggle('hidden', gameMode !== 'frog');
 
@@ -365,16 +436,24 @@ function syncUI() {
   } else {
     overlay.classList.remove('hidden');
     btnOverlayStart.classList.remove('hidden');
-    overlayTitle.textContent = gameOver ? 'Koniec gry' : 'Gotowy do gry';
-    overlaySub.textContent = gameOver ? `Wynik: ${score} pkt.` : 'Kliknij Start, aby rozpocząć rundę.';
-    btnOverlayStart.textContent = gameOver ? 'Zagraj ponownie' : 'Start';
+    if (gameOver) {
+      if (!overlayTitle.dataset.custom) overlayTitle.textContent = 'Koniec gry';
+      overlaySub.textContent = `Wynik: ${score} pkt. Zagraj jeszcze raz, nie poddawaj się.`;
+      btnOverlayStart.textContent = 'Zagraj jeszcze raz';
+    } else {
+      delete overlayTitle.dataset.custom;
+      overlayTitle.textContent = 'Gotowy do gry';
+      overlaySub.textContent = 'Kliknij Start, aby rozpocząć rundę.';
+      btnOverlayStart.textContent = 'Start';
+    }
   }
 }
 
 function selectGame(mode) {
   gameMode = mode;
   scoresTab = mode;
-  started = false; paused = false; gameOver = false; score = 0; scoreSaved = false;
+  started = false; paused = false; gameOver = false; score = 0; level = 1; scoreSaved = false;
+  delete overlayTitle.dataset.custom;
   document.getElementById('btnPause').textContent = 'Pauza';
   if (mode === 'tetris') { canvas.width = 300; canvas.height = 600; tResetBoard(); }
   else { canvas.width = 432; canvas.height = 468; fResetBoard(); }
@@ -384,7 +463,8 @@ function selectGame(mode) {
 
 function startRound() {
   if (!gameMode) return;
-  score = 0; paused = false; gameOver = false; started = true; scoreSaved = false;
+  score = 0; level = 1; paused = false; gameOver = false; started = true; scoreSaved = false;
+  delete overlayTitle.dataset.custom;
   document.getElementById('btnPause').textContent = 'Pauza';
   if (gameMode === 'tetris') tResetBoard(); else fResetBoard();
   tone(520,0.08,'triangle',0.06,720);
@@ -399,6 +479,7 @@ async function finishRound(title='Koniec gry', freq=180) {
   await saveScore();
   tone(freq,0.2,'sawtooth',0.05);
   overlayTitle.textContent = title;
+  overlayTitle.dataset.custom = '1';
   syncUI();
   draw();
 }
@@ -422,6 +503,7 @@ document.getElementById('btnPause').onclick = (e) => {
   e.target.textContent = paused ? 'Wznów' : 'Pauza';
 };
 
+document.getElementById('cHold').onclick = tHoldPiece;
 document.getElementById('cLeft').onclick = () => { if (started && !paused && !gameOver && !tCollide(cur,-1,0)) { cur.x--; tone(320,0.03,'square',0.03); draw(); } };
 document.getElementById('cRight').onclick = () => { if (started && !paused && !gameOver && !tCollide(cur,1,0)) { cur.x++; tone(320,0.03,'square',0.03); draw(); } };
 document.getElementById('cRot').onclick = () => { if (started && !paused && !gameOver) { const n = tRotate(cur.shape); if (!tCollide(cur,0,0,n)) { cur.shape = n; tone(520,0.04,'square',0.03); draw(); } } };
@@ -437,6 +519,7 @@ document.addEventListener('keydown', (e) => {
   if (!started || paused || gameOver) return;
   const k = e.key.toLowerCase();
   if (gameMode === 'tetris') {
+    if (k === 'c' || e.key === 'Shift') { e.preventDefault(); tHoldPiece(); }
     if (e.key === 'ArrowLeft' && !tCollide(cur,-1,0)) cur.x--;
     if (e.key === 'ArrowRight' && !tCollide(cur,1,0)) cur.x++;
     if (e.key === 'ArrowUp') { const n = tRotate(cur.shape); if (!tCollide(cur,0,0,n)) cur.shape = n; }
@@ -520,12 +603,13 @@ function loop(t=0) {
   if (started && !paused && !gameOver) {
     if (gameMode === 'tetris') {
       dropAcc += dt;
-      if (dropAcc >= 650) { dropAcc = 0; if (!tCollide(cur,0,1)) cur.y++; else tMerge(); }
+      if (dropAcc >= tDropInterval()) { dropAcc = 0; if (!tCollide(cur,0,1)) cur.y++; else tMerge(); }
     } else if (gameMode === 'frog') {
       fUpdate(dt);
     }
   }
   document.getElementById('lblScore').textContent = score;
+  document.getElementById('lblLevel').textContent = level;
   draw();
   requestAnimationFrame(loop);
 }
